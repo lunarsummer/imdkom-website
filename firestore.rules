@@ -288,7 +288,7 @@
             && (!d.keys().hasAny(['kodeReferral']) || (d.kodeReferral is string && d.kodeReferral.size() <= 15))
             && (!d.keys().hasAny(['kodeReferralProgramId']) || (d.kodeReferralProgramId is string && d.kodeReferralProgramId.size() <= 64))
             && d.status == 'Menunggu'
-            && d.metodePembayaran == 'snap'
+            && d.metodePembayaran in ['snap', 'doku']
             && d.nominalPembayaran is string
             && d.nominalPembayaran.matches('^[0-9]{1,12}$')
             && d.hargaSebelumDiskon is string

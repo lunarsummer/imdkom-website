@@ -372,7 +372,7 @@
         let lastWa4 = '';
         let lastResumeOrderId = '';
         let settlementPoll = null;
-        let snapJsPromise = null;
+        let jokulJsPromise = null;
         let resumeBusy = false;
         const WA_ADMIN = '6285601913435';
 
@@ -408,26 +408,25 @@
             if (typeof lucide !== 'undefined') lucide.createIcons();
         };
 
-        const loadSnapJsTrack = function (jsUrl, clientKey) {
-            if (window.snap) return Promise.resolve();
-            if (snapJsPromise) return snapJsPromise;
-            snapJsPromise = new Promise(function (resolve, reject) {
+        const loadJokulJsTrack = function (jsUrl) {
+            if (typeof window.loadJokulCheckout === 'function') return Promise.resolve();
+            if (jokulJsPromise) return jokulJsPromise;
+            jokulJsPromise = new Promise(function (resolve, reject) {
                 const s = document.createElement('script');
                 s.src = jsUrl;
-                s.setAttribute('data-client-key', clientKey);
                 s.onload = function () { resolve(); };
-                s.onerror = function () { reject(new Error('Gagal memuat Snap.js. Muat ulang halaman lalu coba lagi.')); };
+                s.onerror = function () { reject(new Error('Gagal memuat DOKU Checkout. Muat ulang halaman lalu coba lagi.')); };
                 document.head.appendChild(s);
             });
-            return snapJsPromise;
+            return jokulJsPromise;
         };
 
-        // Setelah pop-up Snap selesai (sukses), tunggu webhook menandai lunas di Firestore.
-        // Fallback: cek langsung ke Midtrans tiap 2 siklus (jaga-jaga webhook lambat/belum diset).
+        // Tunggu webhook menandai lunas di Firestore.
+        // Fallback: cek langsung ke DOKU tiap 2 siklus (jaga-jaga webhook lambat/belum diset).
         const waitForSettlement = function (token) {
             if (settlementPoll) clearInterval(settlementPoll);
             let tries = 0;
-            setPayNote('Pembayaran sedang diverifikasi… halaman akan berubah otomatis. Jangan tutup halaman ini.', false);
+            setPayNote('Menunggu pembayaran DOKU… status diperbarui otomatis. Jangan tutup halaman ini.', false);
             settlementPoll = setInterval(async function () {
                 tries++;
                 try {
@@ -442,15 +441,15 @@
                 } catch (e) { /* abaikan, coba lagi */ }
                 if (lastResumeOrderId && tries % 2 === 0) {
                     try {
-                        const res = await fetch('/.netlify/functions/midtrans-qris-status?orderId=' + encodeURIComponent(lastResumeOrderId));
+                        const res = await fetch('/.netlify/functions/doku-status?orderId=' + encodeURIComponent(lastResumeOrderId));
                         const data = await res.json();
-                        const st = String(data.transactionStatus || '').toLowerCase();
-                        if (st === 'settlement' || (st === 'capture' && String(data.fraudStatus || '').toLowerCase() !== 'challenge')) {
+                        if (data && data.paid) {
                             clearInterval(settlementPoll); settlementPoll = null;
                             lastTracked = Object.assign({}, lastTracked, {
                                 statusPembayaran: 'Terverifikasi',
                                 transactionId: data.transactionId || '',
-                                settlementTime: data.settlementTime || data.transactionTime || ''
+                                settlementTime: data.settlementTime || data.transactionTime || '',
+                                paymentType: data.paymentType || lastTracked.paymentType || ''
                             });
                             setPayNote('', false);
                             renderTracking(lastTracked);
@@ -471,16 +470,16 @@
             const token = lastTracked.token;
             const wa4 = lastWa4;
             if (payContinueBtn) payContinueBtn.disabled = true;
-            payBtnLabel('Membuka Midtrans…');
+            payBtnLabel('Membuka DOKU…');
             setPayNote('', false);
             try {
-                const res = await fetch('/.netlify/functions/midtrans-snap-resume', {
+                const res = await fetch('/.netlify/functions/doku-checkout-resume', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ token: token, wa4: wa4 })
                 });
                 const data = await res.json();
-                if (!res.ok || !data.snapToken) {
+                if (!res.ok || !data.paymentUrl) {
                     const msg = (data && data.error) || ('HTTP ' + res.status);
                     setPayNote(msg, true);
                     if (res.status === 409 && payNote) {
@@ -495,23 +494,13 @@
                     }
                     return;
                 }
-                await loadSnapJsTrack(data.snapJsUrl, data.clientKey);
-                if (typeof window.snap === 'undefined') {
-                    throw new Error('Snap.js gagal dimuat. Muat ulang halaman lalu coba lagi.');
+                await loadJokulJsTrack(data.checkoutJsUrl);
+                if (typeof window.loadJokulCheckout !== 'function') {
+                    throw new Error('DOKU Checkout gagal dimuat. Muat ulang halaman lalu coba lagi.');
                 }
                 lastResumeOrderId = data.orderId || '';
-                window.snap.pay(data.snapToken, {
-                    onSuccess: function () { waitForSettlement(token); },
-                    onPending: function () {
-                        setPayNote('Menunggu pembayaran. Selesaikan sebelum kedaluwarsa — status terverifikasi otomatis.', false);
-                    },
-                    onClose: function () {
-                        setPayNote('Anda menutup pop-up. Klik tombol di atas untuk membukanya kembali.', false);
-                    },
-                    onError: function () {
-                        setPayNote('Pembayaran tidak berhasil. Silakan coba lagi atau hubungi admin.', true);
-                    }
-                });
+                window.loadJokulCheckout(data.paymentUrl);
+                waitForSettlement(token);
             } catch (err) {
                 setPayNote(String((err && err.message) || err), true);
             } finally {
@@ -749,16 +738,36 @@
             };
             const setT = function (id, v) { const el = document.getElementById(id); if (el) el.textContent = v || '-'; };
             const paymentMethodLabel = function (rec) {
-                if (!rec) return 'Snap (Midtrans)';
+                if (!rec) return 'DOKU Checkout';
                 const pt = String(rec.paymentType || '').trim().toLowerCase();
                 const acq = String(rec.acquirer || '').trim().toLowerCase();
                 const storeVal = String(rec.store || '').trim().toLowerCase();
                 if (pt) {
+                    // Channel DOKU Checkout (VIRTUAL_ACCOUNT_BCA, QRIS, EMONEY_OVO, dst.)
+                    if (pt.indexOf('virtual_account_') === 0) {
+                        return 'VA ' + pt.slice('virtual_account_'.length).replace(/_/g, ' ').toUpperCase();
+                    }
+                    if (pt.indexOf('emoney_') === 0) {
+                        return pt.slice('emoney_'.length).replace(/_/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+                    }
+                    if (pt.indexOf('online_to_offline_') === 0) {
+                        const g = pt.slice('online_to_offline_'.length).replace(/_/g, ' ');
+                        return g.charAt(0).toUpperCase() + g.slice(1);
+                    }
+                    if (pt.indexOf('peer_to_peer_') === 0) {
+                        const p = pt.slice('peer_to_peer_'.length).replace(/_/g, ' ');
+                        return p.charAt(0).toUpperCase() + p.slice(1);
+                    }
+                    if (pt.indexOf('direct_debit_') === 0) {
+                        return 'Direct Debit ' + pt.slice('direct_debit_'.length).replace(/_/g, ' ').toUpperCase();
+                    }
+                    if (pt.indexOf('qris') === 0) return 'QRIS';
                     switch (pt) {
                         case 'qris': return 'QRIS';
+                        case 'credit_card': return 'Kartu Kredit';
+                        // Channel Midtrans (data lama)
                         case 'gopay': return 'GoPay';
                         case 'shopeepay': return 'ShopeePay';
-                        case 'credit_card': return 'Kartu Kredit';
                         case 'bank_transfer': return acq ? ('Transfer ' + acq.toUpperCase() + ' (VA)') : 'VA / Transfer Bank';
                         case 'echannel': return 'Mandiri Bill Payment';
                         case 'cstore':
@@ -770,9 +779,10 @@
                         default: return pt.charAt(0).toUpperCase() + pt.slice(1).replace(/_/g, ' ');
                     }
                 }
-                const legacy = String(rec.metodePembayaran || '').trim().toLowerCase();
-                if (legacy && legacy !== 'snap') return rec.metodePembayaran;
-                return 'Snap (Midtrans)';
+                const legacy = String(rec.metodePembayaran || '').trim();
+                const legacyLc = legacy.toLowerCase();
+                if (legacy && legacyLc !== 'snap' && legacyLc !== 'doku') return legacy;
+                return 'DOKU Checkout';
             };
             setT('trProgram', d.programNama || '-');
             setT('trNama', d.nama || '-');

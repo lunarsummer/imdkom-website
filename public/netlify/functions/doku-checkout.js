@@ -1,21 +1,19 @@
 // ============================================================
-// NETLIFY FUNCTION - Midtrans Snap (Pop Up)
-// POST /.netlify/functions/midtrans-snap
-// Body: { token, programId, kodeReferral?, nama?, wa? }
+// NETLIFY FUNCTION - DOKU Checkout (Pop Up)
+// POST /.netlify/functions/doku-checkout
+// Body: { token, programId, kodeReferral?, nama?, wa?, email?, alamat?, kelas? }
 //
 // Harga diverifikasi & dihitung di SERVER dari Firestore (public read),
 // client TIDAK menentukan nominal pembayaran.
-// Mengembalikan Snap token untuk window.snap.pay() di frontend.
+// Mengembalikan paymentUrl untuk loadJokulCheckout() di frontend.
 //
-// Env:  MIDTRANS_SERVER_KEY (server key)
-//       MIDTRANS_CLIENT_KEY (client key - publik by design, dipakai snap.js)
-//       MIDTRANS_ENV = sandbox | production (default: sandbox)
-//
-// CATATAN DOMAIN: Snap API memakai app.sandbox.midtrans.com (sandbox)
-// / app.midtrans.com (production) - BUKAN api.sandbox.midtrans.com
-// (itu hanya untuk Core API). snap.js di-load frontend dari URL yang
-// sama environment-nya.
+// Env:  DOKU_CLIENT_ID   (Client ID dari DOKU Back Office)
+//       DOKU_SECRET_KEY  (Secret Key dari DOKU Back Office)
+//       DOKU_ENV = sandbox | production (default: sandbox)
+//       URL / SITE_URL = domain situs (opsional, default https://imdkomputer.id)
 // ============================================================
+
+const crypto = require('crypto');
 
 const json = (statusCode, body) => ({
     statusCode,
@@ -62,16 +60,33 @@ const fieldNumber = (fields, key) => {
     return 0;
 };
 
+// Normalisasi nomor WhatsApp ke format internasional (62...)
+const normalizePhone = (raw) => {
+    let d = String(raw == null ? '' : raw).replace(/\D/g, '');
+    if (!d) return '';
+    if (d.startsWith('0')) d = '62' + d.slice(1);
+    else if (d.startsWith('8')) d = '62' + d;
+    return d.slice(0, 16);
+};
+
+// Signature Non-SNAP: HMACSHA256(secret, "Client-Id:..\nRequest-Id:..\nRequest-Timestamp:..\nRequest-Target:..\nDigest:..")
+const dokuSignature = (clientId, secretKey, requestId, timestamp, target, digest) => {
+    let str = `Client-Id:${clientId}\nRequest-Id:${requestId}\nRequest-Timestamp:${timestamp}\nRequest-Target:${target}`;
+    if (digest) str += `\nDigest:${digest}`;
+    return 'HMACSHA256=' + crypto.createHmac('sha256', secretKey).update(str).digest('base64');
+};
+
 exports.handler = async function (event) {
     if (event.httpMethod !== 'POST') return json(405, { error: 'Method Not Allowed' });
 
-    const SERVER_KEY = process.env.MIDTRANS_SERVER_KEY || '';
-    const CLIENT_KEY = process.env.MIDTRANS_CLIENT_KEY || '';
-    const env = (process.env.MIDTRANS_ENV || 'sandbox').toLowerCase();
-    const HOST = env === 'production' ? 'https://app.midtrans.com' : 'https://app.sandbox.midtrans.com';
-    const SNAP_JS = env === 'production'
-        ? 'https://app.midtrans.com/snap/snap.js'
-        : 'https://app.sandbox.midtrans.com/snap/snap.js';
+    const CLIENT_ID = process.env.DOKU_CLIENT_ID || '';
+    const SECRET_KEY = process.env.DOKU_SECRET_KEY || '';
+    const env = (process.env.DOKU_ENV || 'sandbox').toLowerCase();
+    const HOST = env === 'production' ? 'https://api.doku.com' : 'https://api-sandbox.doku.com';
+    const CHECKOUT_JS = env === 'production'
+        ? 'https://jokul.doku.com/jokul-checkout-js/v1/jokul-checkout-1.0.0.js'
+        : 'https://sandbox.doku.com/jokul-checkout-js/v1/jokul-checkout-1.0.0.js';
+    const SITE_URL = (process.env.SITE_URL || process.env.URL || 'https://imdkomputer.id').replace(/\/+$/, '');
 
     let rawBody = event.body || '{}';
     if (event.isBase64Encoded && rawBody) {
@@ -88,19 +103,18 @@ exports.handler = async function (event) {
     const token = String(body.token || '').trim().toUpperCase();
     const programId = String(body.programId || '').trim();
     const kodeReferral = String(body.kodeReferral || '').trim().toUpperCase();
-    const nama = String(body.nama || 'Peserta').slice(0, 50);
+    const nama = String(body.nama || 'Peserta').replace(/[^\p{L} .'-]/gu, '').slice(0, 50).trim() || 'Peserta';
     const wa = String(body.wa || '').slice(0, 20);
     const email = String(body.email || '').slice(0, 100).trim().toLowerCase();
-    const alamat = String(body.alamat || '').slice(0, 200).trim();
     const kelas = (String(body.kelas || 'reguler').trim().toLowerCase() === 'privat') ? 'privat' : 'reguler';
 
     if (!TOKEN_RE.test(token)) return json(400, { error: 'Token tidak valid. Refresh halaman.' });
     if (!PROGRAM_ID_RE.test(programId)) return json(400, { error: 'Program ID tidak valid.' });
     if (kodeReferral && !REFERRAL_RE.test(kodeReferral)) return json(400, { error: 'Kode referral tidak valid.' });
-    if (!SERVER_KEY || !CLIENT_KEY) {
-        const present = Object.keys(process.env).filter(k => k.indexOf('MIDTRANS') === 0).sort();
-        console.error('midtrans-snap env cek. Variabel MIDTRANS terbaca:', present.join(', ') || '(tidak ada)', '| SERVER_KEY set:', !!SERVER_KEY, '| CLIENT_KEY set:', !!CLIENT_KEY);
-        return json(500, { error: 'MIDTRANS_SERVER_KEY / MIDTRANS_CLIENT_KEY belum diset di Netlify.', envTerbaca: present, serverKeySet: !!SERVER_KEY, clientKeySet: !!CLIENT_KEY });
+    if (!CLIENT_ID || !SECRET_KEY) {
+        const present = Object.keys(process.env).filter(k => k.indexOf('DOKU') === 0).sort();
+        console.error('doku-checkout env cek. Variabel DOKU terbaca:', present.join(', ') || '(tidak ada)', '| CLIENT_ID set:', !!CLIENT_ID, '| SECRET_KEY set:', !!SECRET_KEY);
+        return json(500, { error: 'DOKU_CLIENT_ID / DOKU_SECRET_KEY belum diset di Netlify.', envTerbaca: present, clientIdSet: !!CLIENT_ID, secretKeySet: !!SECRET_KEY });
     }
 
     // ---------- 1. Ambil harga program dari Firestore (public read) ----------
@@ -190,74 +204,76 @@ exports.handler = async function (event) {
 
     const grossAmount = Math.max(1, base - potongan);
 
-    // order_id unik per transaksi Snap: token dasar + suffix "~" + timestamp
-    // (token dasar tetap untuk tracking/registrations; suffix agar user bisa
-    // membuat transaksi Snap baru tanpa menabrak order_id lama).
-    const suffix = Date.now().toString(36);
-    const orderId = token + '~' + suffix;
-    const auth = 'Basic ' + Buffer.from(SERVER_KEY + ':').toString('base64');
+    // invoice_number unik per transaksi: token dasar + "-" + suffix.
+    // Tanpa simbol "~" dan total <= 30 karakter agar channel kartu kredit aman.
+    const suffix = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    const orderId = token + '-' + suffix;
+    const requestId = crypto.randomUUID();
+    const timestamp = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+    const target = '/checkout/v1/payment';
 
-    // Pecah nama jadi first_name/last_name
-    const nameParts = nama.trim().split(/\s+/).filter(Boolean);
-    const firstName = nameParts.shift() || 'Peserta';
-    const lastName = nameParts.join(' ');
-
-    const customer_details = {
-        first_name: firstName,
-        last_name: lastName
-    };
-    if (email) customer_details.email = email;
-    if (wa) customer_details.phone = wa;
-
-    // billing_address (docs Snap): alamat lengkap peserta
-    if (alamat || email || wa) {
-        const addr = {
-            first_name: firstName,
-            last_name: lastName,
-            country_code: 'IDN'
-        };
-        if (email) addr.email = email;
-        if (wa) addr.phone = wa;
-        if (alamat) addr.address = alamat;
-        customer_details.billing_address = addr;
-    }
-
+    const phone = normalizePhone(wa);
     const payload = {
-        transaction_details: { order_id: orderId, gross_amount: grossAmount },
-        item_details: [{ id: kelas === 'privat' ? 'KURSUS-PRIVAT' : 'KURSUS', price: grossAmount, quantity: 1, name: (namaProgram + (kelas === 'privat' ? ' (Privat)' : '')).slice(0, 50) }],
-        customer_details
+        order: {
+            amount: grossAmount,
+            invoice_number: orderId,
+            currency: 'IDR',
+            callback_url: SITE_URL + '/tracking',
+            auto_redirect: false
+        },
+        payment: { payment_due_date: 60 },
+        customer: {
+            name: nama
+        },
+        additional_info: {
+            override_notification_url: SITE_URL + '/.netlify/functions/doku-notify'
+        }
     };
+    if (email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) payload.customer.email = email;
+    if (phone && phone.length >= 9) payload.customer.phone = phone;
+
+    const bodyStr = JSON.stringify(payload);
+    const digest = crypto.createHash('sha256').update(Buffer.from(bodyStr, 'utf8')).digest('base64');
+    const signature = dokuSignature(CLIENT_ID, SECRET_KEY, requestId, timestamp, target, digest);
 
     let resp;
     try {
-        resp = await fetch(`${HOST}/snap/v1/transactions`, {
+        resp = await fetch(`${HOST}${target}`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'Authorization': auth },
-            body: JSON.stringify(payload)
+            headers: {
+                'Content-Type': 'application/json',
+                'Client-Id': CLIENT_ID,
+                'Request-Id': requestId,
+                'Request-Timestamp': timestamp,
+                'Signature': signature
+            },
+            body: bodyStr
         });
     } catch (err) {
-        return json(502, { error: 'Gagal menghubungi Midtrans: ' + err.message });
+        return json(502, { error: 'Gagal menghubungi DOKU: ' + err.message });
     }
 
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
-        return json(resp.status, { error: data?.error_messages ? (Array.isArray(data.error_messages) ? data.error_messages.join(' | ') : String(data.error_messages)) : (data?.status_message || 'Midtrans menolak transaksi') });
+        const msgs = data && data.error_messages
+            ? (Array.isArray(data.error_messages) ? data.error_messages.join(' | ') : String(data.error_messages))
+            : (data && data.message ? data.message : 'DOKU menolak transaksi');
+        return json(resp.status, { error: msgs });
     }
 
-    if (!data.token) {
-        console.error('Midtrans aneh:', resp.status, JSON.stringify(data));
-        return json(502, { error: 'Respons Midtrans tidak lengkap (token tidak dibuat).', midtrans: { statusCode: resp.status, body: data } });
+    const paymentUrl = data && data.response && data.response.payment && data.response.payment.url;
+    if (!paymentUrl) {
+        console.error('DOKU aneh:', resp.status, JSON.stringify(data));
+        return json(502, { error: 'Respons DOKU tidak lengkap (payment URL tidak dibuat).', doku: { statusCode: resp.status, body: data } });
     }
 
     return json(200, {
         orderId,
-        snapToken: data.token,
-        redirectUrl: data.redirect_url || '',
+        paymentUrl,
+        checkoutJsUrl: CHECKOUT_JS,
         grossAmount: String(grossAmount),
         potonganReferral: potongan,
         kelas,
-        env,
-        snapJsUrl: SNAP_JS,
-        clientKey: CLIENT_KEY
+        env
     });
 };

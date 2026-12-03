@@ -1,20 +1,20 @@
 // ============================================================
-// NETLIFY FUNCTION - Midtrans Payment Notification (Webhook)
-// POST /.netlify/functions/midtrans-notify
+// NETLIFY FUNCTION - DOKU Payment Notification (Webhook)
+// POST /.netlify/functions/doku-notify
 //
-// Dipanggil OTOMATIS oleh Midtrans saat status transaksi berubah.
-// Di-set di Merchant Dashboard Anda:
-//   Settings > Configuration > Payment Notification URL
-//   = https://<domain>/.netlify/functions/midtrans-notify
+// Dipanggil OTOMATIS oleh DOKU saat status transaksi berubah.
+// Set di DOKU Back Office:
+//   Settings > Payment Settings > <channel> > Notification URL
+//   = https://<domain>/.netlify/functions/doku-notify
+// (atau lewat additional_info.override_notification_url saat membuat checkout)
 //
-// Keamanan: signature_key diverifikasi dengan server key.
+// Keamanan: header `Signature` diverifikasi memakai Secret Key DOKU.
 // Auth Firestore pakai Service Account (env FIREBASE_SERVICE_ACCOUNT,
 // isi = JSON string service account dari Firebase Console > Project
 // settings > Service accounts). Jika env belum diset, fungsi hanya
 // membalas 200 (ack) dan TIDAK menandai apapun.
 //
-// Env:  MIDTRANS_SERVER_KEY (server key)
-//       MIDTRANS_ENV = sandbox | production
+// Env:  DOKU_CLIENT_ID / DOKU_SECRET_KEY
 //       FIREBASE_SERVICE_ACCOUNT (JSON string, opsional tapi disarankan)
 // ============================================================
 
@@ -27,9 +27,33 @@ const json = (statusCode, body) => ({
 });
 
 const PROJECT_ID = 'imdkomyk-9695a';
+const NOTIFY_PATH = '/.netlify/functions/doku-notify';
 
 const b64u = (str) => Buffer.from(str).toString('base64url');
 const b64uJson = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url');
+
+const safeEqual = (a, b) => {
+    const ba = Buffer.from(String(a || ''), 'utf8');
+    const bb = Buffer.from(String(b || ''), 'utf8');
+    if (ba.length !== bb.length) return false;
+    try { return crypto.timingSafeEqual(ba, bb); } catch (e) { return false; }
+};
+
+const getHeader = (headers, name) => {
+    if (!headers) return '';
+    const lower = name.toLowerCase();
+    const keys = Object.keys(headers);
+    for (let i = 0; i < keys.length; i++) {
+        if (keys[i].toLowerCase() === lower) return headers[keys[i]];
+    }
+    return '';
+};
+
+const dokuSignature = (clientId, secretKey, requestId, timestamp, target, digest) => {
+    let str = `Client-Id:${clientId}\nRequest-Id:${requestId}\nRequest-Timestamp:${timestamp}\nRequest-Target:${target}`;
+    if (digest) str += `\nDigest:${digest}`;
+    return 'HMACSHA256=' + crypto.createHmac('sha256', secretKey).update(str).digest('base64');
+};
 
 const getAccessToken = async (sa) => {
     const now = Math.floor(Date.now() / 1000);
@@ -113,44 +137,64 @@ const incrementReferralCount = async (accessToken, code) => {
 exports.handler = async function (event) {
     if (event.httpMethod !== 'POST') return json(405, { error: 'Method Not Allowed' });
 
-    const SERVER_KEY = process.env.MIDTRANS_SERVER_KEY || '';
-    if (!SERVER_KEY) return json(500, { error: 'MIDTRANS_SERVER_KEY belum diset.' });
+    const CLIENT_ID = process.env.DOKU_CLIENT_ID || '';
+    const SECRET_KEY = process.env.DOKU_SECRET_KEY || '';
+    if (!CLIENT_ID || !SECRET_KEY) return json(500, { error: 'DOKU_CLIENT_ID / DOKU_SECRET_KEY belum diset.' });
 
-    let rawBody = event.body || '{}';
-    if (event.isBase64Encoded && rawBody) {
-        try { rawBody = Buffer.from(rawBody, 'base64').toString('utf8'); } catch (e) { /* lanjut gagal di bawah */ }
-    }
-    if (rawBody && rawBody.charCodeAt(0) === 0xFEFF) rawBody = rawBody.slice(1);
+    // ---------- 0. Ambil raw body (byte-identik untuk Digest) ----------
+    let bodyBuf;
+    if (event.isBase64Encoded && event.body) bodyBuf = Buffer.from(event.body, 'base64');
+    else bodyBuf = Buffer.from(event.body || '', 'utf8');
+    const rawBody = bodyBuf.toString('utf8');
+    const digest = crypto.createHash('sha256').update(bodyBuf).digest('base64');
 
     let body = {};
     try { body = JSON.parse(rawBody || '{}'); } catch (e) {
         return json(400, { error: 'Body JSON tidak valid' });
     }
 
-    const orderId = String(body.order_id || '').trim();
-    const statusCode = String(body.status_code || '');
-    const grossAmount = String(body.gross_amount || '');
-    const signature = String(body.signature_key || '');
-    // order_id Snap = token Dasar + "~" + suffix; token dasar (untuk
-    // tracking/registrations) adalah bagian sebelum "~".
-    const baseMatch = orderId.match(/^IMDKOM-[A-Z]{10}/);
-    const baseToken = baseMatch ? baseMatch[0] : '';
+    // ---------- 1. Verifikasi Signature — WAJIB ----------
+    const headers = event.headers || {};
+    const reqClientId = String(getHeader(headers, 'client-id') || '').trim();
+    const reqId = String(getHeader(headers, 'request-id') || '').trim();
+    const reqTimestamp = String(getHeader(headers, 'request-timestamp') || '').trim();
+    const reqSignature = String(getHeader(headers, 'signature') || '').trim();
 
-    // ---------- 1. Verifikasi signature — WAJIB ----------
-    const expected = crypto.createHash('sha512').update(orderId + statusCode + grossAmount + SERVER_KEY).digest('hex');
-    if (!signature || signature !== expected) {
-        console.warn('Notify: signature tidak cocok. order_id=', orderId);
+    if (!reqSignature) {
+        console.warn('Notify DOKU: header Signature tidak ada.');
+        return json(403, { error: 'Signature tidak ada.' });
+    }
+
+    const expected = dokuSignature(
+        reqClientId || CLIENT_ID,
+        SECRET_KEY,
+        reqId,
+        reqTimestamp,
+        NOTIFY_PATH,
+        digest
+    );
+    if (!safeEqual(reqSignature, expected)) {
+        console.warn('Notify DOKU: signature tidak cocok. invoice=', body && body.order && body.order.invoice_number);
         return json(403, { error: 'Signature tidak valid.' });
     }
 
-    const status = String(body.transaction_status || '').toLowerCase();
-    const fraud = String(body.fraud_status || '').toLowerCase();
-    const isPaid = status === 'settlement' || (status === 'capture' && (fraud === '' || fraud === 'accept'));
+    const orderId = String((body.order && body.order.invoice_number) || '').trim();
+    const status = String((body.transaction && body.transaction.status) || '').toUpperCase();
 
-    console.log('Notify: order_id=%s baseToken=%s status=%s paid=%s', orderId, baseToken || '(invalid)', status, isPaid);
+    // invoice_number = token dasar + "-" + suffix; token dasar untuk tracking/registrations.
+    const baseMatch = orderId.match(/^IMDKOM-[A-Z]{10}/);
+    const baseToken = baseMatch ? baseMatch[0] : '';
+
+    console.log('Notify DOKU: invoice=%s baseToken=%s status=%s', orderId, baseToken || '(invalid)', status);
     if (!baseToken) {
-        console.error('Notify: order_id bukan format IMDKOM valid:', orderId);
-        return json(400, { error: 'order_id tidak dikenali.' });
+        console.error('Notify DOKU: invoice_number bukan format IMDKOM valid:', orderId);
+        return json(400, { error: 'invoice_number tidak dikenali.' });
+    }
+
+    // Checkout: hanyalah SUCCESS yang menandakan lunas. FAILED diabaikan
+    // karena pelanggan boleh mencoba metode pembayaran lain di halaman Checkout.
+    if (status !== 'SUCCESS') {
+        return json(200, { received: true, status });
     }
 
     // ---------- 2. Tandai dokumen jika lunas ----------
@@ -164,61 +208,69 @@ exports.handler = async function (event) {
         return json(200, { received: true, warning: 'FIREBASE_SERVICE_ACCOUNT tidak valid.' });
     }
 
-    if (!isPaid) {
-        return json(200, { received: true, status });
-    }
-
     let accessToken;
     try {
         accessToken = await getAccessToken(sa);
     } catch (e) {
-        console.error('Notify: gagal ambil access token:', e.message);
+        console.error('Notify DOKU: gagal ambil access token:', e.message);
         return json(200, { received: true, warning: 'Gagal autentikasi ke Firestore.' });
     }
 
-    const paymentType = String(body.payment_type || '').slice(0, 64);
-    const acquirer = String(body.acquirer || '').slice(0, 64);
-    const store = String(body.store || body.store_name || '').slice(0, 64);
+    const channelCode = String((body.channel && (body.channel.id || body.channel.code)) || (body.service && (body.service.id || body.service.code)) || '').slice(0, 64);
+    const acquirer = String((body.acquirer && (body.acquirer.id || body.acquirer.code)) || '').slice(0, 64);
+    const store = String((body.service && (body.service.id || body.service.code)) || '').slice(0, 64);
+    const transactionId = String((body.transaction && (body.transaction.id || body.transaction.original_request_id)) || orderId).slice(0, 128);
+    const settlementTime = String((body.transaction && body.transaction.date) || new Date().toISOString());
 
     const patchFields = {
         statusPembayaran: { stringValue: 'Terverifikasi' },
-        transactionId: { stringValue: String(body.transaction_id || '') },
-        settlementTime: { stringValue: String(body.settlement_time || body.transaction_time || '') },
+        transactionId: { stringValue: transactionId },
+        settlementTime: { stringValue: settlementTime },
         updatedAt: { stringValue: new Date().toISOString() }
     };
-    if (paymentType) patchFields.paymentType = { stringValue: paymentType };
+    if (channelCode) patchFields.paymentType = { stringValue: channelCode };
     if (acquirer) patchFields.acquirer = { stringValue: acquirer };
     if (store) patchFields.store = { stringValue: store };
 
     const fullPath = (docName) => `projects/${PROJECT_ID}/databases/(default)/documents/${docName}`;
+    const trackingPath = `projects/${PROJECT_ID}/databases/(default)/documents/tracking/${baseToken}`;
+
+    // Idempotensi: cek status SEBELUM menandai lunas. Notifikasi DOKU bisa
+    // terkirim lebih dari sekali; jangan sampai usageCount referral dobel.
+    let alreadyPaid = false;
+    try {
+        const cur = await firestoreGet(accessToken, trackingPath);
+        const curStatus = cur && cur.fields && cur.fields.statusPembayaran && cur.fields.statusPembayaran.stringValue;
+        alreadyPaid = String(curStatus || '') === 'Terverifikasi';
+    } catch (e) { /* anggap belum lunas; patch di bawah tetap idempoten */ }
 
     // 2a. Update tracking mirror (doc id = token dasar)
-    await firestorePatch(accessToken, `projects/${PROJECT_ID}/databases/(default)/documents/tracking/${baseToken}`, patchFields)
-        .catch(e => console.error('Notify: gagal update tracking:', e.message));
+    await firestorePatch(accessToken, trackingPath, patchFields)
+        .catch(e => console.error('Notify DOKU: gagal update tracking:', e.message));
 
-    // 2b. Registrations: doc id acak, cari berdasar field token; increment usageCount kodeReferral
+    // 2b. Registrations: doc id acak, cari berdasar field token; catat kode referral
     let usedReferralCode = '';
     try {
         const docs = await findDocumentByField(accessToken, 'registrations', 'token', baseToken);
         for (const docRef of docs) {
             const rel = String(docRef.name).split('/documents/')[1];
             await firestorePatch(accessToken, `projects/${PROJECT_ID}/databases/(default)/documents/${rel}`, patchFields)
-                .catch(e => console.error('Notify: gagal update registrasi:', e.message));
+                .catch(e => console.error('Notify DOKU: gagal update registrasi:', e.message));
             const kdField = docRef.fields && docRef.fields.kodeReferral;
             const kdr = kdField && kdField.stringValue ? String(kdField.stringValue).trim() : '';
             if (kdr) usedReferralCode = kdr;
         }
     } catch (e) {
-        console.error('Notify: gagal cari registrasi:', e.message);
+        console.error('Notify DOKU: gagal cari registrasi:', e.message);
     }
 
-    // 2c. Increment usageCount di referrals (atomic via transform)
-    if (usedReferralCode) {
+    // 2c. Increment usageCount di referrals HANYA sekali (atomic via transform)
+    if (!alreadyPaid && usedReferralCode) {
         try {
             await incrementReferralCount(accessToken, usedReferralCode);
-            console.log('Notify: usageCount++ untuk kode %s', usedReferralCode);
+            console.log('Notify DOKU: usageCount++ untuk kode %s', usedReferralCode);
         } catch (e) {
-            console.error('Notify: gagal increment referral:', e.message);
+            console.error('Notify DOKU: gagal increment referral:', e.message);
         }
     }
 

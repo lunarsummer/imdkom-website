@@ -1,10 +1,10 @@
 // ============================================================
-// NETLIFY FUNCTION - Lanjutkan Pembayaran (Resume Snap)
-// POST /.netlify/functions/midtrans-snap-resume
+// NETLIFY FUNCTION - Lanjutkan Pembayaran (Resume DOKU Checkout)
+// POST /.netlify/functions/doku-checkout-resume
 // Body: { token, wa4 }
 //
 // Dipakai oleh halaman /tracking saat pendaftaran masih berstatus
-// "Menunggu" (user menutup pop-up Snap / refresh sebelum bayar).
+// "Menunggu" (user menutup pop-up DOKU / refresh sebelum bayar).
 //
 // Verifikasi: token + 4 digit terakhir WhatsApp (wa4) — sama seperti
 // login di halaman tracking. Harga TIDAK dihitung ulang: pendaftaran
@@ -12,16 +12,16 @@
 // Resume memakai PERSIS nominalPembayaran dari doc — tidak peduli
 // kuota referral, status aktif, atau harga program berubah setelahnya.
 //
-// Env:  MIDTRANS_SERVER_KEY / MIDTRANS_CLIENT_KEY / MIDTRANS_ENV
+// Env:  DOKU_CLIENT_ID / DOKU_SECRET_KEY / DOKU_ENV
 // ============================================================
+
+const crypto = require('crypto');
 
 const json = (statusCode, body) => ({
     statusCode,
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
     body: JSON.stringify(body)
 });
-
-const crypto = require('crypto');
 
 const PROJECT_ID = 'imdkomyk-9695a';
 const FIRESTORE = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents`;
@@ -47,16 +47,23 @@ const fieldString = (fields, key) => {
     return f && f.stringValue !== undefined ? f.stringValue : '';
 };
 
+const dokuSignature = (clientId, secretKey, requestId, timestamp, target, digest) => {
+    let str = `Client-Id:${clientId}\nRequest-Id:${requestId}\nRequest-Timestamp:${timestamp}\nRequest-Target:${target}`;
+    if (digest) str += `\nDigest:${digest}`;
+    return 'HMACSHA256=' + crypto.createHmac('sha256', secretKey).update(str).digest('base64');
+};
+
 exports.handler = async function (event) {
     if (event.httpMethod !== 'POST') return json(405, { error: 'Method Not Allowed' });
 
-    const SERVER_KEY = process.env.MIDTRANS_SERVER_KEY || '';
-    const CLIENT_KEY = process.env.MIDTRANS_CLIENT_KEY || '';
-    const env = (process.env.MIDTRANS_ENV || 'sandbox').toLowerCase();
-    const HOST = env === 'production' ? 'https://app.midtrans.com' : 'https://app.sandbox.midtrans.com';
-    const SNAP_JS = env === 'production'
-        ? 'https://app.midtrans.com/snap/snap.js'
-        : 'https://app.sandbox.midtrans.com/snap/snap.js';
+    const CLIENT_ID = process.env.DOKU_CLIENT_ID || '';
+    const SECRET_KEY = process.env.DOKU_SECRET_KEY || '';
+    const env = (process.env.DOKU_ENV || 'sandbox').toLowerCase();
+    const HOST = env === 'production' ? 'https://api.doku.com' : 'https://api-sandbox.doku.com';
+    const CHECKOUT_JS = env === 'production'
+        ? 'https://jokul.doku.com/jokul-checkout-js/v1/jokul-checkout-1.0.0.js'
+        : 'https://sandbox.doku.com/jokul-checkout-js/v1/jokul-checkout-1.0.0.js';
+    const SITE_URL = (process.env.SITE_URL || process.env.URL || 'https://imdkomputer.id').replace(/\/+$/, '');
 
     let rawBody = event.body || '{}';
     if (event.isBase64Encoded && rawBody) {
@@ -75,8 +82,8 @@ exports.handler = async function (event) {
 
     if (!TOKEN_RE.test(token)) return json(400, { error: 'Token tidak valid.' });
     if (!WA4_RE.test(wa4)) return json(400, { error: 'Masukkan tepat 4 digit terakhir WhatsApp.' });
-    if (!SERVER_KEY || !CLIENT_KEY) {
-        return json(500, { error: 'MIDTRANS_SERVER_KEY / MIDTRANS_CLIENT_KEY belum diset di Netlify.' });
+    if (!CLIENT_ID || !SECRET_KEY) {
+        return json(500, { error: 'DOKU_CLIENT_ID / DOKU_SECRET_KEY belum diset di Netlify.' });
     }
 
     // ---------- 1. Ambil doc tracking (publik by token) & verifikasi wa4 ----------
@@ -100,7 +107,7 @@ exports.handler = async function (event) {
     }
 
     const programNama = (fieldString(tr, 'programNama').trim() || 'Program Kursus').slice(0, 50);
-    const namaPeserta = (fieldString(tr, 'nama').trim() || 'Peserta').slice(0, 50);
+    const namaPeserta = (fieldString(tr, 'nama').trim() || 'Peserta').replace(/[^\p{L} .'-]/gu, '').slice(0, 50).trim() || 'Peserta';
 
     // ---------- 2. Baca nominal yang disepakati saat pendaftaran (WAJIB ada) ----------
     const storedNominal = parsePrice(fieldString(tr, 'nominalPembayaran'));
@@ -110,49 +117,69 @@ exports.handler = async function (event) {
 
     const grossAmount = storedNominal;
 
-    // ---------- 3. Buat sesi Snap baru (order_id: token~suffix; base token TIDAK berubah) ----------
-    const suffix = Date.now().toString(36);
-    const orderId = token + '~' + suffix;
-    const auth = 'Basic ' + Buffer.from(SERVER_KEY + ':').toString('base64');
-
-    const nameParts = namaPeserta.trim().split(/\s+/).filter(Boolean);
-    const firstName = nameParts.shift() || 'Peserta';
-    const lastName = nameParts.join(' ');
+    // ---------- 3. Buat checkout baru (invoice: token-suffix; base token TIDAK berubah) ----------
+    const suffix = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    const orderId = token + '-' + suffix;
+    const requestId = crypto.randomUUID();
+    const timestamp = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+    const target = '/checkout/v1/payment';
 
     const payload = {
-        transaction_details: { order_id: orderId, gross_amount: grossAmount },
-        item_details: [{ id: 'KURSUS', price: grossAmount, quantity: 1, name: programNama }],
-        customer_details: { first_name: firstName, last_name: lastName }
+        order: {
+            amount: grossAmount,
+            invoice_number: orderId,
+            currency: 'IDR',
+            callback_url: SITE_URL + '/tracking',
+            auto_redirect: false
+        },
+        payment: { payment_due_date: 60 },
+        customer: { name: namaPeserta },
+        additional_info: {
+            override_notification_url: SITE_URL + '/.netlify/functions/doku-notify'
+        }
     };
+
+    const bodyStr = JSON.stringify(payload);
+    const digest = crypto.createHash('sha256').update(Buffer.from(bodyStr, 'utf8')).digest('base64');
+    const signature = dokuSignature(CLIENT_ID, SECRET_KEY, requestId, timestamp, target, digest);
 
     let resp;
     try {
-        resp = await fetch(`${HOST}/snap/v1/transactions`, {
+        resp = await fetch(`${HOST}${target}`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'Authorization': auth },
-            body: JSON.stringify(payload)
+            headers: {
+                'Content-Type': 'application/json',
+                'Client-Id': CLIENT_ID,
+                'Request-Id': requestId,
+                'Request-Timestamp': timestamp,
+                'Signature': signature
+            },
+            body: bodyStr
         });
     } catch (err) {
-        return json(502, { error: 'Gagal menghubungi Midtrans: ' + err.message });
+        return json(502, { error: 'Gagal menghubungi DOKU: ' + err.message });
     }
 
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
-        return json(resp.status, { error: data?.error_messages ? (Array.isArray(data.error_messages) ? data.error_messages.join(' | ') : String(data.error_messages)) : (data?.status_message || 'Midtrans menolak transaksi') });
+        const msgs = data && data.error_messages
+            ? (Array.isArray(data.error_messages) ? data.error_messages.join(' | ') : String(data.error_messages))
+            : (data && data.message ? data.message : 'DOKU menolak transaksi');
+        return json(resp.status, { error: msgs });
     }
 
-    if (!data.token) {
-        console.error('Midtrans resume: respons tanpa token:', resp.status, JSON.stringify(data));
-        return json(502, { error: 'Respons Midtrans tidak lengkap (token tidak dibuat).' });
+    const paymentUrl = data && data.response && data.response.payment && data.response.payment.url;
+    if (!paymentUrl) {
+        console.error('DOKU resume: respons tanpa payment URL:', resp.status, JSON.stringify(data));
+        return json(502, { error: 'Respons DOKU tidak lengkap (payment URL tidak dibuat).' });
     }
 
     return json(200, {
         orderId,
-        snapToken: data.token,
-        redirectUrl: data.redirect_url || '',
+        paymentUrl,
+        checkoutJsUrl: CHECKOUT_JS,
         grossAmount: String(grossAmount),
         env,
-        snapJsUrl: SNAP_JS,
-        clientKey: CLIENT_KEY
+        programNama
     });
 };

@@ -348,7 +348,7 @@
                 <p class="reg-howto-title">Cara daftar</p>
                 <ol class="reg-howto-list">
                     <li><span class="reg-howto-num" aria-hidden="true">1</span><span><strong>Isi data</strong><br />Identitas, alamat, program</span></li>
-                    <li><span class="reg-howto-num" aria-hidden="true">2</span><span><strong>Bayar</strong><br />Aman via Midtrans</span></li>
+                    <li><span class="reg-howto-num" aria-hidden="true">2</span><span><strong>Bayar</strong><br />Aman via DOKU</span></li>
                     <li><span class="reg-howto-num" aria-hidden="true">3</span><span><strong>Terverifikasi</strong><br />Otomatis, tanpa konfirmasi manual</span></li>
                     <li><span class="reg-howto-num" aria-hidden="true">4</span><span><strong>Kwitansi &amp; token</strong><br />Cek jadwal di /tracking</span></li>
                 </ol>
@@ -523,7 +523,7 @@
                             </div>
                             <div class="pay-checkout-secure">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-3.5 8-10V5l-8-3-8 3v7c0 6.5 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
-                                Midtrans Secured
+                                DOKU Secured
                             </div>
                         </div>
                         <div class="bill-body">
@@ -570,7 +570,7 @@
                     <span class="text-sm text-gray-600">Saya menyatakan data yang saya isi benar dan setuju dengan proses pendaftaran serta kebijakan yang berlaku.</span>
                 </label>
                 <p id="payNowError" class="hidden text-xs font-semibold text-red-700">Centang persetujuan terlebih dahulu.</p>
-                <p id="paymentResumeNote" class="hidden text-xs text-amber-700">Sesi pembayaran sebelumnya belum selesai. Klik Konfirmasi &amp; Bayar untuk membuka kembali Midtrans.</p>
+                <p id="paymentResumeNote" class="hidden text-xs text-amber-700">Sesi pembayaran sebelumnya belum selesai. Klik Konfirmasi &amp; Bayar untuk membuka kembali DOKU.</p>
                 <button type="button" id="payNowBtn" class="pay-btn-primary"><span>Konfirmasi &amp; Bayar</span></button>
             </div>
             <div class="reg-step-nav">
@@ -580,11 +580,11 @@
             <div id="regMessage" class="text-sm" role="alert"></div>
         </form>
 
-            <div id="regLoadingOverlay" class="pay-loading-overlay hidden" role="status" aria-live="polite" aria-label="Sedang menyiapkan pembayaran Midtrans">
+            <div id="regLoadingOverlay" class="pay-loading-overlay hidden" role="status" aria-live="polite" aria-label="Sedang menyiapkan pembayaran DOKU">
             <div class="pay-loading-card">
                 <div class="pay-loading-spinner" aria-hidden="true"></div>
                 <p class="pay-loading-title">Tunggu sebentar</p>
-                <p class="pay-loading-text">Sedang menyiapkan pembayaran. Pop-up Midtrans akan terbuka otomatis.</p>
+                <p class="pay-loading-text">Sedang menyiapkan pembayaran. Pop-up DOKU akan terbuka otomatis.</p>
                 <p class="pay-loading-hint">Jangan tutup halaman ini</p>
             </div>
         </div>
@@ -818,7 +818,7 @@
 
         let pendingPayment = loadPendingPayment();
         // Jika program yang dipilih (URL atau localStorage) berbeda dari pendaftaran pending,
-        // lupakan pending itu (masih bisa dibuka lagi via /tracking) — mencegah sesi Snap
+        // lupakan pending itu (masih bisa dibuka lagi via /tracking) — mencegah sesi DOKU
         // dibuat dengan harga program yang salah.
         const urlProgram = params.get('program');
         const lsProgram = localStorage.getItem('imdkom_reg_program') || '';
@@ -829,7 +829,7 @@
         }
         const programId = preProgramId || (pendingPayment && pendingPayment.programId) || '';
         function generateToken() {
-            // CSPRNG — unguessable token (order_id Midtrans + akses tracking)
+            // CSPRNG — unguessable token (invoice DOKU + akses tracking)
             // 10 huruf A-Z dari crypto.getRandomValues (~47 bit entropy)
             const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
             const bytes = new Uint8Array(10);
@@ -1048,9 +1048,9 @@
                 kelasOptions.querySelectorAll('input[name="kelasPilihan"]').forEach(function (radio) {
                     radio.addEventListener('change', function () {
                         currentKelas = this.value;
-                        // Ivalidate cached Snap session — harga berbeda untuk kelas ini
-                        try { snapTokenCache = null; snapTokenCacheSource = null; } catch (e) { /* ignore */ }
-                        savePendingPayment({ kelas: currentKelas, snapSession: null });
+                        // Invalidate cached DOKU session — harga berbeda untuk kelas ini
+                        try { dokuSession = null; dokuSessionSource = null; } catch (e) { /* ignore */ }
+                        savePendingPayment({ kelas: currentKelas, dokuSession: null });
                         renderBiaya();
                         updatePaymentGate();
                     });
@@ -1382,7 +1382,7 @@
                     wa: wa,
                     programNama: ticketProgramName,
                     nominal: snapDataNominal ? formatRupiah(snapDataNominal) : '-',
-                    metode: 'Snap (Midtrans)',
+                    metode: 'DOKU Checkout',
                     referral: (snapData && snapData.kodeReferral) || (appliedReferral ? appliedReferral.code : ''),
                     timestamp: new Date()
                 };
@@ -1410,7 +1410,7 @@
                     alasan: alasan,
                     sumber: sumber,
                     status: 'Menunggu',
-                    metodePembayaran: 'snap',
+                    metodePembayaran: 'doku',
                     nominalPembayaran: String(snapDataNominal),
                     hargaSebelumDiskon: String(getBaseBiaya() || ''),
                     potonganReferral: String(snapPotongan),
@@ -1438,7 +1438,7 @@
                         nominalPembayaran: String(snapDataNominal),
                         hargaSebelumDiskon: String(getBaseBiaya() || ''),
                         potonganReferral: String(snapPotongan),
-                        metodePembayaran: 'Snap (Midtrans)',
+                        metodePembayaran: 'DOKU Checkout',
                         kodeReferral: kodeReferral || '',
                         updatedAt: new Date().toISOString()
                     }, { merge: true });
@@ -1477,23 +1477,22 @@
             }
         };
 
-        // ================= SNAP PAYMENT: lazy-load snap.js =================
-        let snapJsPromise = null;
-        function loadSnapJs(jsUrl, clientKey) {
-            if (window.snap) return Promise.resolve();
-            if (snapJsPromise) return snapJsPromise;
-            snapJsPromise = new Promise(function(resolve, reject) {
+        // ================= DOKU CHECKOUT: lazy-load Jokul Checkout JS =================
+        let jokulJsPromise = null;
+        function loadJokulJs(jsUrl) {
+            if (typeof window.loadJokulCheckout === 'function') return Promise.resolve();
+            if (jokulJsPromise) return jokulJsPromise;
+            jokulJsPromise = new Promise(function(resolve, reject) {
                 const s = document.createElement('script');
                 s.src = jsUrl;
-                s.setAttribute('data-client-key', clientKey);
                 s.onload = function() { resolve(); };
-                s.onerror = function() { reject(new Error('Gagal memuat Snap.js')); };
+                s.onerror = function() { reject(new Error('Gagal memuat DOKU Checkout')); };
                 document.head.appendChild(s);
             });
-            return snapJsPromise;
+            return jokulJsPromise;
         }
 
-        // ================= KWITANSI: deteksi lunas via status Midtrans =================
+        // ================= KWITANSI: deteksi lunas via status DOKU =================
         const waConfirmBtn = document.getElementById('regWaConfirmBtn');
         const downloadTicketBtn = document.getElementById('regDownloadTicketBtn');
 
@@ -1542,7 +1541,7 @@
             }
         };
 
-        // ================= KWITANSI: deteksi lunas (primary: webhook Firestore; fallback: Midtrans) =================
+        // ================= KWITANSI: deteksi lunas (primary: webhook Firestore; fallback: DOKU) =================
         let settlementWatcher = null;
         const CHECK_BTN_ID = 'payCheckStatusBtn';
         const MIN_TRIES_BEFORE_HINT = 24;   // ~2 menit @5s
@@ -1563,20 +1562,18 @@
                         return { lunas: true, via: 'webhook', paidAt: td.settlementTime || '', txId: td.transactionId || '' };
                     }
                 }
-            } catch (e) { /* abaikan, coba fallback Midtrans */ }
+            } catch (e) { /* abaikan, coba fallback DOKU */ }
 
-            // 2. Fallback: status endpoint Midtrans
-            const oid = (snapTokenCache && snapTokenCache.orderId) ? snapTokenCache.orderId : token;
+            // 2. Fallback: status endpoint DOKU
+            const oid = (dokuSession && dokuSession.orderId) ? dokuSession.orderId : token;
             try {
-                const res = await fetch('/.netlify/functions/midtrans-qris-status?orderId=' + encodeURIComponent(oid));
+                const res = await fetch('/.netlify/functions/doku-status?orderId=' + encodeURIComponent(oid));
                 const data = await res.json();
                 if (res.ok) {
-                    const st = String(data.transactionStatus || '').toLowerCase();
-                    if (st === 'settlement' || (st === 'capture' && String(data.fraudStatus || '').toLowerCase() !== 'challenge')) {
-                        return { lunas: true, via: 'midtrans', paidAt: data.settlementTime || data.transactionTime || '', txId: data.transactionId || '' };
+                    if (data.paid) {
+                        return { lunas: true, via: 'doku', paidAt: data.settlementTime || data.transactionTime || '', txId: data.transactionId || '' };
                     }
-                    const dead = st === 'expire' || st === 'deny' || st === 'cancel' || st === 'failure';
-                    return { lunas: false, expired: dead };
+                    return { lunas: false, expired: !!data.dead };
                 }
             } catch (e) { /* abaikan, coba lagi siklus berikutnya */ }
 
@@ -1603,7 +1600,7 @@
                 }
                 if (result.expired) {
                     stopSettlementWatch();
-                    invalidateResumeSnapSession();
+                    invalidateDokuSession();
                     showQrisToast('error', 'Pembayaran gagal', 'Transaksi kedaluwarsa atau ditolak. Klik tombol Bayar lagi untuk membuat sesi pembayaran baru.');
                     return;
                 }
@@ -1633,7 +1630,7 @@
             }
             if (result.expired) {
                 stopSettlementWatch();
-                invalidateResumeSnapSession();
+                invalidateDokuSession();
                 showQrisToast('error', 'Pembayaran gagal', 'Transaksi kedaluwarsa atau ditolak. Klik tombol Bayar lagi untuk membuat sesi pembayaran baru.');
                 if (btn) { btn.disabled = false; btn.innerHTML = '<span>Periksa Status Pembayaran</span>'; }
                 return;
@@ -1681,7 +1678,7 @@
                 + 'WhatsApp: ' + d.wa + '\n'
                 + 'Pembayaran: ' + d.nominal + ' (Lunas)\n'
                 + 'Tanggal Bayar: ' + fmtTanggalBayar(d.paidAt) + '\n'
-                + 'Metode: Snap (Midtrans)';
+                + 'Metode: DOKU Checkout';
             if (d.referral) msg += '\nKode Referral: ' + d.referral;
             msg += '\n\nMohon konfirmasi pendaftaran dan jadwal kursusnya. Terima kasih telah memilih IMDKOM.';
             return msg;
@@ -1746,7 +1743,7 @@
             doc.setFont('helvetica', 'bold'); doc.setFontSize(23); doc.setTextColor(ink[0], ink[1], ink[2]);
             doc.text(String(d.nominal || 'Rp 0'), M, y + 7);
             doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(gray[0], gray[1], gray[2]);
-            doc.text('Metode: ' + (d.metode || 'Snap (Midtrans)') + (d.referral ? '   ·   Referral: ' + d.referral : ''), M, y + 12);
+            doc.text('Metode: ' + (d.metode || 'DOKU Checkout') + (d.referral ? '   ·   Referral: ' + d.referral : ''), M, y + 12);
             y += 17;
             line(y);
             const rows = [
@@ -1804,7 +1801,7 @@
                 ['Jumlah', wa.nominal || '-'],
                 ['Tanggal Bayar', fmtTanggalBayar(wa.paidAt)],
                 ['ID Transaksi', wa.idTransaksi || '-'],
-                ['Metode', wa.metode || 'Snap (Midtrans)'],
+                ['Metode', wa.metode || 'DOKU Checkout'],
                 ['Token', wa.token || '-']
             ];
             const body = rows.map(function(pair) { return '<tr><th style="text-align:left;padding:6px 10px;border-bottom:1px solid #eee;color:#6b7280;font-size:12px;">' + escapeHtml(pair[0]) + '</th><td style="padding:6px 10px;border-bottom:1px solid #eee;font-size:13px;">' + escapeHtml(pair[1]) + '</td></tr>'; }).join('');
@@ -1855,21 +1852,19 @@
         });
 
 
-        // ================= BAYAR (registrasi + buka Snap) =================
+        // ================= BAYAR (registrasi + buka DOKU Checkout) =================
         const payNowBtn = document.getElementById('payNowBtn');
         const payNowErrorInline = document.getElementById('payNowError');
         const payNowRetryBtn = document.getElementById('payNowRetryBtn');
         const payNowNote = document.getElementById('payNowNote');
-        let snapTokenCache = null;
-        let snapTokenCacheSource = null; // 'fresh' | 'resume' — sesi resume bisa kedaluwarsa & harus bisa disegarkan
+        let dokuSession = null;
+        let dokuSessionSource = null; // 'fresh' | 'resume' — sesi resume bisa kedaluwarsa & harus bisa disegarkan
 
-        // Buang cache sesi Snap resume agar klik berikutnya membuat sesi baru (referral dire-validasi server)
-        const invalidateResumeSnapSession = function () {
-            if (snapTokenCacheSource === 'resume') {
-                snapTokenCache = null;
-                snapTokenCacheSource = null;
-                savePendingPayment({ snapSession: null });
-            }
+        // Buang cache sesi DOKU resume agar klik berikutnya membuat sesi baru (referral dire-validasi server)
+        const invalidateDokuSession = function () {
+            dokuSession = null;
+            dokuSessionSource = null;
+            savePendingPayment({ dokuSession: null });
         };
 
         const setBothPayButtons = function (disabled, label) {
@@ -1880,16 +1875,16 @@
             });
         };
 
-        // Minta Snap token saat Konfirmasi & Bayar, sebelum registrasi disimpan. Referral
+        // Minta sesi DOKU saat Konfirmasi & Bayar, sebelum registrasi disimpan. Referral
         // tidak valid → error inline & registrasi TIDAK tersimpan.
-        const requestSnapToken = async function () {
-            // Resume: pakai sesi Snap yang tersimpan (< 6 jam) bila ada —
-            // transaksi Midtrans & diskon referral tetap sama seperti sebelum refresh.
-            if (!snapTokenCache && pendingPayment && pendingPayment.snapSession && (Date.now() - (pendingPayment.snapSession.createdAt || 0)) < 6 * 3600 * 1000) {
-                snapTokenCache = pendingPayment.snapSession;
-                snapTokenCacheSource = 'resume';
+        const requestDokuCheckout = async function () {
+            // Resume: pakai sesi DOKU yang tersimpan (< 30 menit) bila ada —
+            // transaksi DOKU & diskon referral tetap sama seperti sebelum refresh.
+            if (!dokuSession && pendingPayment && pendingPayment.dokuSession && (Date.now() - (pendingPayment.dokuSession.createdAt || 0)) < 30 * 60 * 1000) {
+                dokuSession = pendingPayment.dokuSession;
+                dokuSessionSource = 'resume';
             }
-            if (snapTokenCache) return { ok: true, data: snapTokenCache, fromCache: true };
+            if (dokuSession) return { ok: true, data: dokuSession, fromCache: true };
 
             const wilNow = getWilayah();
             const alamatValNow = document.getElementById('regAlamatDetail') ? document.getElementById('regAlamatDetail').value.trim() : '';
@@ -1899,19 +1894,19 @@
             }
             if (!alamatVal && pendingPayment && pendingPayment.alamat) alamatVal = pendingPayment.alamat;
             const emailVal = (document.getElementById('regEmail') || {}).value || (pendingPayment && pendingPayment.email) || '';
-            const kodeReferralSnap = appliedReferral
+            const kodeReferralDoku = appliedReferral
                 ? appliedReferral.code
                 : (referralCleared ? '' : ((pendingPayment && pendingPayment.kodeReferral) || ''));
             let res;
             let data = {};
             try {
-                res = await fetch('/.netlify/functions/midtrans-snap', {
+                res = await fetch('/.netlify/functions/doku-checkout', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         token: token,
                         programId: programId,
-                        kodeReferral: kodeReferralSnap,
+                        kodeReferral: kodeReferralDoku,
                         kelas: currentKelas,
                         nama: (document.getElementById('regNama') || {}).value || (pendingPayment && pendingPayment.nama) || 'Peserta',
                         wa: (document.getElementById('regWa') || {}).value || (pendingPayment && pendingPayment.wa) || '',
@@ -1921,61 +1916,40 @@
                 });
                 data = await res.json().catch(function () { return {}; });
             } catch (err) {
-                console.error('[midtrans-snap] gagal menghubungi server:', err);
+                console.error('[doku-checkout] gagal menghubungi server:', err);
                 return { ok: false, code: 'NETWORK', message: 'Gagal menghubungi server pembayaran. Periksa koneksi lalu coba lagi.' };
             }
-            if (!res.ok || !data.snapToken) {
-                console.error('[midtrans-snap] HTTP ' + res.status, data);
+            if (!res.ok || !data.paymentUrl) {
+                console.error('[doku-checkout] HTTP ' + res.status, data);
                 const code = String((data && data.code) || '');
                 const message = (data && data.error) || ('HTTP ' + res.status);
                 return { ok: false, code: code, message: message, referralError: code.indexOf('REFERRAL_') === 0 };
             }
-            snapTokenCache = { snapToken: data.snapToken, jsUrl: data.snapJsUrl, clientKey: data.clientKey, orderId: data.orderId, createdAt: Date.now() };
-            snapTokenCacheSource = 'fresh';
-            savePendingPayment({ snapSession: snapTokenCache });
-            return { ok: true, data: snapTokenCache, grossAmount: data.grossAmount, potonganReferral: data.potonganReferral, kodeReferral: kodeReferralSnap };
+            dokuSession = { paymentUrl: data.paymentUrl, checkoutJsUrl: data.checkoutJsUrl, orderId: data.orderId, createdAt: Date.now() };
+            dokuSessionSource = 'fresh';
+            savePendingPayment({ dokuSession: dokuSession });
+            return { ok: true, data: dokuSession, grossAmount: data.grossAmount, potonganReferral: data.potonganReferral, kodeReferral: kodeReferralDoku };
         };
 
-        const launchSnap = async function () {
-            await loadSnapJs(snapTokenCache.jsUrl, snapTokenCache.clientKey);
-            if (typeof window.snap === 'undefined') {
-                throw new Error('Snap.js gagal dimuat. Muat ulang halaman lalu coba lagi.');
+        // Jokul Checkout tidak punya callback onSuccess/onPending seperti Snap.
+        // Status lunas dideteksi lewat webhook Firestore + polling DOKU status.
+        const launchDoku = async function () {
+            await loadJokulJs(dokuSession.checkoutJsUrl);
+            if (typeof window.loadJokulCheckout !== 'function') {
+                throw new Error('DOKU Checkout gagal dimuat. Muat ulang halaman lalu coba lagi.');
             }
             hideLoadingOverlay();
-            window.snap.pay(snapTokenCache.snapToken, {
-                onSuccess: function (result) {
-                    const res = result || {};
-                    if (!lastTicketData) lastTicketData = {};
-                    lastTicketData.paidAt = res.settlement_time || res.transaction_time || new Date().toISOString();
-                    lastTicketData.idTransaksi = res.transaction_id || '';
-                    stopSettlementWatch();
-                    lunasRendered = false;
-                    onPaymentLunas();
-                    showQrisToast('success', 'Pembayaran terverifikasi', 'Kwitansi dan konfirmasi WhatsApp tersedia di bawah.');
-                },
-                onPending: function () {
-                    showQrisToast('pending', 'Menunggu pembayaran', 'Selesaikan pembayaran Anda sebelum kedaluwarsa. Status diverifikasi otomatis oleh Midtrans.');
-                    setBothPayButtons(false, 'Konfirmasi & Bayar');
-                    if (payNowNote) { payNowNote.textContent = 'Selesaikan pembayaran Anda sebelum kedaluwarsa.'; payNowNote.classList.remove('hidden'); }
-                    startSettlementWatch();
-                },
-                onError: function () {
-                    invalidateResumeSnapSession();
-                    showQrisToast('error', 'Pembayaran gagal', 'Pembayaran tidak berhasil. Silakan coba lagi.');
-                    setBothPayButtons(false, 'Konfirmasi & Bayar');
-                },
-                onClose: function () {
-                    setBothPayButtons(false, 'Konfirmasi & Bayar');
-                    if (payNowNote) { payNowNote.textContent = 'Pembayaran belum selesai. Klik "Konfirmasi & Bayar" untuk mencoba lagi.'; payNowNote.classList.remove('hidden'); }
-                }
-            });
+            setBothPayButtons(false, 'Konfirmasi & Bayar');
+            if (payNowNote) { payNowNote.textContent = 'Selesaikan pembayaran di jendela DOKU. Status diverifikasi otomatis.'; payNowNote.classList.remove('hidden'); }
+            startSettlementWatch();
+            window.loadJokulCheckout(dokuSession.paymentUrl);
         };
 
         // Resume / ulang pembayaran untuk pendaftaran yang sudah ada:
-        // pakai sesi Snap tersimpan bila ada, kalau tidak fetch ulang.
-        const openSnap = async function () {
+        // pakai sesi DOKU tersimpan bila ada, kalau tidak fetch ulang.
+        const openDoku = async function () {
             try {
-                const r = await requestSnapToken();
+                const r = await requestDokuCheckout();
                 if (!r.ok) {
                     if (r.referralError) {
                         hideLoadingOverlay();
@@ -1986,9 +1960,9 @@
                     }
                     throw new Error(r.message + (r.code ? ' [' + r.code + ']' : ''));
                 }
-                await launchSnap();
+                await launchDoku();
             } catch (err) {
-                console.error('Snap gagal:', err);
+                console.error('DOKU gagal:', err);
                 hideLoadingOverlay();
                 const msg = String((err && err.message) || err);
                 showQrisToast('error', 'Pembayaran gagal', msg);
@@ -2019,15 +1993,15 @@
             if (registrationDone) {
                 btn.disabled = true;
                 btn.innerHTML = '<span>Memuat pop-up pembayaran...</span>';
-                await openSnap();
+                await openDoku();
                 return;
             }
 
-            // Minta Snap token DULU (validasi referral di server), simpan pendaftaran
-            // HANYA jika token valid, baru buka pop-up pembayaran.
+            // Minta sesi DOKU DULU (validasi referral di server), simpan pendaftaran
+            // HANYA jika sesi valid, baru buka pop-up pembayaran.
             btn.disabled = true;
             btn.innerHTML = '<span>Menyiapkan pembayaran...</span>';
-            const r = await requestSnapToken();
+            const r = await requestDokuCheckout();
             if (!r.ok) {
                 hideLoadingOverlay();
                 btn.disabled = false;
@@ -2040,14 +2014,14 @@
                 }
                 return;
             }
-            const snapData = r.fromCache ? null : { grossAmount: r.grossAmount, potonganReferral: r.potonganReferral, kodeReferral: r.kodeReferral };
+            const checkoutData = r.fromCache ? null : { grossAmount: r.grossAmount, potonganReferral: r.potonganReferral, kodeReferral: r.kodeReferral };
             btn.innerHTML = '<span>Menyimpan pendaftaran...</span>';
-            const ok = await doRegister(snapData);
+            const ok = await doRegister(checkoutData);
             if (!ok) {
                 hideLoadingOverlay();
-                snapTokenCache = null;
-                snapTokenCacheSource = null;
-                savePendingPayment({ snapSession: null });
+                dokuSession = null;
+                dokuSessionSource = null;
+                savePendingPayment({ dokuSession: null });
                 btn.disabled = false;
                 btn.innerHTML = '<span>Konfirmasi &amp; Bayar</span>';
                 return;
@@ -2055,10 +2029,10 @@
             btn.disabled = true;
             btn.innerHTML = '<span>Memuat pop-up pembayaran...</span>';
             try {
-                await launchSnap();
+                await launchDoku();
             } catch (err) {
                 hideLoadingOverlay();
-                console.error('Snap gagal:', err);
+                console.error('DOKU gagal:', err);
                 showQrisToast('error', 'Pembayaran gagal', String((err && err.message) || err));
                 setBothPayButtons(false, 'Konfirmasi & Bayar');
             }
@@ -2228,7 +2202,7 @@
                 wa: pendingPayment.wa || '',
                 programNama: pendingPayment.programNama || '',
                 nominal: pendingPayment.nominalRaw ? formatRupiah(pendingPayment.nominalRaw) : '-',
-                metode: 'Snap (Midtrans)',
+                metode: 'DOKU Checkout',
                 referral: pendingPayment.kodeReferral || '',
                 timestamp: new Date(pendingPayment.createdAt || Date.now())
             };

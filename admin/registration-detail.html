@@ -576,19 +576,38 @@
             return 'Rp ' + Number(digits).toLocaleString('id-ID');
         }
 
-        // Channel pembayaran dari Midtrans (QRIS/VA BRI/BCA/dll).
-        // Fallback ke metodePembayaran lama kalau data channel tidak ada.
+        // Channel pembayaran dari DOKU (VIRTUAL_ACCOUNT_BCA, QRIS, EMONEY_OVO, dst.)
+        // plus fallback channel Midtrans untuk data lama.
         function paymentMethodLabel(d) {
             if (!d) return '-';
             const pt = String(d.paymentType || '').trim().toLowerCase();
             const acq = String(d.acquirer || '').trim().toLowerCase();
             const store = String(d.store || '').trim().toLowerCase();
             if (pt) {
+                if (pt.indexOf('virtual_account_') === 0) {
+                    return 'VA ' + pt.slice('virtual_account_'.length).replace(/_/g, ' ').toUpperCase();
+                }
+                if (pt.indexOf('emoney_') === 0) {
+                    return pt.slice('emoney_'.length).replace(/_/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+                }
+                if (pt.indexOf('online_to_offline_') === 0) {
+                    const g = pt.slice('online_to_offline_'.length).replace(/_/g, ' ');
+                    return g.charAt(0).toUpperCase() + g.slice(1);
+                }
+                if (pt.indexOf('peer_to_peer_') === 0) {
+                    const p = pt.slice('peer_to_peer_'.length).replace(/_/g, ' ');
+                    return p.charAt(0).toUpperCase() + p.slice(1);
+                }
+                if (pt.indexOf('direct_debit_') === 0) {
+                    return 'Direct Debit ' + pt.slice('direct_debit_'.length).replace(/_/g, ' ').toUpperCase();
+                }
+                if (pt.indexOf('qris') === 0) return 'QRIS';
                 switch (pt) {
                     case 'qris': return 'QRIS';
+                    case 'credit_card': return 'Kartu Kredit';
+                    // Channel Midtrans (data lama)
                     case 'gopay': return 'GoPay';
                     case 'shopeepay': return 'ShopeePay';
-                    case 'credit_card': return 'Kartu Kredit';
                     case 'bank_transfer':
                         if (acq) return 'Transfer ' + acq.toUpperCase() + ' (VA)';
                         return 'VA / Transfer Bank';
@@ -606,9 +625,10 @@
                     default: return pt.charAt(0).toUpperCase() + pt.slice(1).replace(/_/g, ' ');
                 }
             }
-            const legacy = String(d.metodePembayaran || '').trim().toLowerCase();
-            if (legacy && legacy !== 'snap') return d.metodePembayaran;
-            return 'Snap (Midtrans)';
+            const legacy = String(d.metodePembayaran || '').trim();
+            const legacyLc = legacy.toLowerCase();
+            if (legacy && legacyLc !== 'snap' && legacyLc !== 'doku') return legacy;
+            return 'DOKU Checkout';
         }
 
         function fmtDateTime(iso) {
