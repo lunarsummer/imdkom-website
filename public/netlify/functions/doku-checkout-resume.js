@@ -13,6 +13,8 @@
 // kuota referral, status aktif, atau harga program berubah setelahnya.
 //
 // Env:  DOKU_CLIENT_ID / DOKU_SECRET_KEY / DOKU_ENV
+//       URL / SITE_URL = base URL situs (opsional, default https://imdkomyogyakarta.netlify.app;
+//                        path apa pun diabaikan, hanya origin yang dipakai)
 // ============================================================
 
 const crypto = require('crypto');
@@ -63,7 +65,9 @@ exports.handler = async function (event) {
     const CHECKOUT_JS = env === 'production'
         ? 'https://jokul.doku.com/jokul-checkout-js/v1/jokul-checkout-1.0.0.js'
         : 'https://sandbox.doku.com/jokul-checkout-js/v1/jokul-checkout-1.0.0.js';
-    const SITE_URL = (process.env.SITE_URL || process.env.URL || 'https://imdkomputer.id').replace(/\/+$/, '');
+    const siteRaw = process.env.SITE_URL || process.env.URL || 'https://imdkomyogyakarta.netlify.app';
+    let SITE_URL = 'https://imdkomyogyakarta.netlify.app';
+    try { SITE_URL = new URL(siteRaw).origin; } catch (e) { /* pakai fallback */ }
 
     let rawBody = event.body || '{}';
     if (event.isBase64Encoded && rawBody) {
