@@ -887,6 +887,21 @@
             }
         };
 
+        (function prefillTokenFromUrl() {
+            let rawToken = '';
+            try {
+                const params = new URLSearchParams(window.location.search);
+                rawToken = String(params.get('token') || '');
+            } catch (e) { rawToken = ''; }
+            rawToken = rawToken.split('?')[0].split('&')[0].toUpperCase().replace(/[^A-Z0-9-]/g, '');
+            if (/^IMDKOM-[A-Z]{10}$/.test(rawToken)) {
+                tokenInput.value = rawToken;
+                if (wa4Input) wa4Input.focus();
+            } else {
+                tokenInput.focus();
+            }
+        })();
+
         if (waConfirmBtn) waConfirmBtn.addEventListener('click', openWaConfirm);
         if (downloadBtn) downloadBtn.addEventListener('click', handleTrackDownload);
         if (refreshBtn) refreshBtn.addEventListener('click', refreshTrack);

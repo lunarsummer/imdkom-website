@@ -223,6 +223,7 @@ exports.handler = async function (event) {
             invoice_number: orderId,
             currency: 'IDR',
             callback_url: SITE_URL + '/tracking',
+            callback_url_result: SITE_URL + '/payment-success?token=' + encodeURIComponent(token),
             auto_redirect: false
         },
         payment: { payment_due_date: 60 },

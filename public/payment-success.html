@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="canonical" href="https://imdkomyogyakarta.netlify.app/payment-success" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Pembayaran Sedang Diverifikasi | IMDKOM Yogyakarta</title>
+    <meta name="description" content="Pembayaran Anda sedang diverifikasi. Simpan token pendaftaran untuk mengecek status." />
+    <link rel="icon" href="assets/images/favicon.ico" type="image/x-icon" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #f4f6fa;
+            --surface: #ffffff;
+            --ink: #0f172a;
+            --muted: #526075;
+            --line: #e2e8f0;
+            --accent: #1d4ed8;
+            --accent-hover: #1e40af;
+            --accent-soft: #eef4ff;
+            --ok: #047857;
+            --ok-soft: #ecfdf5;
+            --warn-ink: #92400e;
+            --warn-soft: #fffbeb;
+            --radius: 18px;
+        }
+
+        * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            color: var(--ink);
+            background-color: var(--bg);
+            background-image: radial-gradient(circle, rgba(15, 23, 42, 0.08) 1px, transparent 1px);
+            background-size: 22px 22px;
+            overflow-x: hidden;
+        }
+        ::selection { background: #bfdbfe; color: #0f172a; }
+        :focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; border-radius: 4px; }
+
+        .topbar { border-bottom: 1px solid var(--line); background: rgba(255,255,255,0.82); backdrop-filter: blur(8px); }
+        .topbar-inner { max-width: 30rem; margin: 0 auto; padding: 0.85rem 1.25rem; display: flex; align-items: center; justify-content: space-between; }
+        .wordmark { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.22em; color: #94a3b8; text-transform: uppercase; }
+        .wordmark strong { color: var(--ink); font-weight: 800; letter-spacing: 0.18em; }
+        .back-link { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.78rem; font-weight: 600; color: var(--muted); text-decoration: none; padding: 0.35rem 0.6rem; border-radius: 8px; transition: color .15s ease, background .15s ease; }
+        .back-link:hover { color: var(--ink); background: #eef2f7; }
+
+        main { flex: 1; width: 100%; max-width: 30rem; margin: 0 auto; padding: 2.25rem 1.25rem 3.5rem; }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            box-shadow: 0 1px 2px rgba(15,23,42,0.05), 0 12px 32px rgba(15,23,42,0.07);
+            padding: 1.5rem;
+        }
+        .card + .card { margin-top: 1rem; }
+
+        .eyebrow {
+            display: inline-block;
+            margin: 0 0 0.7rem;
+            padding: 0.34rem 0.6rem 0.3rem;
+            border-radius: 999px;
+            background: var(--accent-soft);
+            color: var(--accent);
+            font-size: 0.64rem;
+            font-weight: 800;
+            letter-spacing: 0.11em;
+            text-transform: uppercase;
+        }
+        h1 {
+            margin: 0 0 0.6rem;
+            font-size: 1.55rem;
+            font-weight: 800;
+            line-height: 1.14;
+            letter-spacing: -0.035em;
+            text-wrap: balance;
+        }
+        .lead { margin: 0 0 1.15rem; font-size: 0.88rem; line-height: 1.6; color: var(--muted); }
+
+        .label {
+            display: block;
+            margin-bottom: 0.4rem;
+            font-size: 0.68rem;
+            font-weight: 700;
+            letter-spacing: 0.09em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+        .token-row { display: flex; align-items: stretch; gap: 0.5rem; }
+        .input {
+            flex: 1 1 auto;
+            min-width: 0;
+            width: 100%;
+            padding: 0.85rem 0.95rem;
+            border: 1.5px solid var(--line);
+            border-radius: 12px;
+            background: #f8fafc;
+            color: var(--ink);
+            font-family: inherit;
+            font-size: 1.05rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            outline: none;
+        }
+        .mono { font-variant-numeric: tabular-nums; }
+        .btn-copy {
+            flex: 0 0 auto;
+            border: 0;
+            border-radius: 12px;
+            padding: 0 1rem;
+            background: var(--ink);
+            color: #ffffff;
+            font-family: inherit;
+            font-size: 0.82rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background .15s ease, transform .15s ease;
+        }
+        .btn-copy:hover { background: #1e293b; }
+        .btn-copy:active { transform: translateY(1px); }
+
+        .hint { margin: 0.9rem 0 1.15rem; font-size: 0.78rem; line-height: 1.6; color: var(--muted); }
+        .hint strong { color: var(--ink); }
+
+        .cta {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            border: 0;
+            border-radius: 12px;
+            padding: 0.9rem 1rem;
+            background: var(--accent);
+            color: #ffffff;
+            font-size: 0.88rem;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            text-decoration: none;
+            transition: background .15s ease, transform .15s ease, box-shadow .15s ease;
+            box-shadow: 0 6px 16px rgba(29,78,216,0.28);
+        }
+        .cta:hover { background: var(--accent-hover); transform: translateY(-1px); box-shadow: 0 10px 22px rgba(29,78,216,0.32); }
+        .cta:active { transform: translateY(0); box-shadow: 0 4px 10px rgba(29,78,216,0.3); }
+
+        .wa-link {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            margin-top: 0.7rem;
+            padding: 0.75rem 1rem;
+            border: 1.5px solid var(--line);
+            border-radius: 12px;
+            color: var(--ink);
+            background: #ffffff;
+            font-size: 0.82rem;
+            font-weight: 700;
+            text-decoration: none;
+            transition: background .15s ease, border-color .15s ease;
+        }
+        .wa-link:hover { background: #f8fafc; border-color: #cbd5e1; }
+
+        .footnote { margin: 1.25rem 0 0; text-align: center; font-size: 0.7rem; line-height: 1.6; color: #94a3b8; }
+    </style>
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <span class="wordmark">IMDKOM <strong>Yogyakarta</strong></span>
+            <a class="back-link" href="/">Beranda</a>
+        </div>
+    </header>
+
+    <main>
+        <section class="card" id="successCard">
+            <p class="eyebrow">Status Pembayaran</p>
+            <h1>Pembayaran sedang diverifikasi</h1>
+            <p class="lead">Terima kasih. Pembayaran Anda sedang kami verifikasi otomatis. Simpan token pendaftaran di bawah ini.</p>
+
+            <div class="token-block">
+                <label class="label" for="tokenValue">Token Pendaftaran</label>
+                <div class="token-row">
+                    <input id="tokenValue" class="input mono" type="text" readonly aria-label="Token pendaftaran" />
+                    <button type="button" id="copyToken" class="btn-copy">Salin</button>
+                </div>
+            </div>
+
+            <p class="hint">Gunakan token ini untuk mengecek status pendaftaran di halaman <strong>Lacak Status</strong>, bersama <strong>4 digit terakhir nomor WhatsApp</strong> yang Anda daftarkan.</p>
+
+            <a id="trackLink" class="cta" href="/tracking">Cek Status Pendaftaran</a>
+            <a id="waLink" class="wa-link" href="https://wa.me/6285601913435" target="_blank" rel="noopener">Hubungi Admin via WhatsApp</a>
+        </section>
+
+        <section class="card" id="fallbackCard" hidden>
+            <p class="eyebrow">Token tidak ditemukan</p>
+            <h1>Simpan token pendaftaran Anda</h1>
+            <p class="lead">Kami tidak menemukan token di tautan ini. Silakan buka halaman Lacak Status dan masukkan token pendaftaran beserta 4 digit terakhir nomor WhatsApp Anda.</p>
+            <a class="cta" href="/tracking">Buka Lacak Status</a>
+            <a class="wa-link" href="https://wa.me/6285601913435" target="_blank" rel="noopener">Hubungi Admin via WhatsApp</a>
+        </section>
+
+        <p class="footnote">Status akhir pembayaran tetap mengikuti verifikasi server. Halaman ini tidak menampilkan data pribadi.</p>
+    </main>
+
+    <script>
+        (function () {
+            var WA_ADMIN = '6285601913435';
+            var raw = '';
+            try {
+                var params = new URLSearchParams(window.location.search);
+                raw = String(params.get('token') || '');
+            } catch (e) { raw = ''; }
+
+            raw = raw.split('?')[0].split('&')[0].toUpperCase().replace(/[^A-Z0-9-]/g, '');
+            var token = /^IMDKOM-[A-Z]{10}$/.test(raw) ? raw : '';
+            var successCard = document.getElementById('successCard');
+            var fallbackCard = document.getElementById('fallbackCard');
+            var tokenInput = document.getElementById('tokenValue');
+            var copyBtn = document.getElementById('copyToken');
+            var trackLink = document.getElementById('trackLink');
+            var waLink = document.getElementById('waLink');
+
+            if (token) {
+                tokenInput.value = token;
+                trackLink.href = '/tracking?token=' + encodeURIComponent(token);
+                waLink.href = 'https://wa.me/' + WA_ADMIN + '?text=' + encodeURIComponent(
+                    'Halo Admin IMDKOM, saya sudah melakukan pembayaran. Token pendaftaran saya: ' + token + '. Mohon bantu cek statusnya.'
+                );
+            } else {
+                successCard.hidden = true;
+                fallbackCard.hidden = false;
+            }
+
+            copyBtn.addEventListener('click', function () {
+                if (!token) return;
+                var done = function () {
+                    copyBtn.textContent = 'Tersalin';
+                    setTimeout(function () { copyBtn.textContent = 'Salin'; }, 2000);
+                };
+                var fallback = function () {
+                    tokenInput.select();
+                    try { document.execCommand('copy'); } catch (e) { /* abaikan */ }
+                    done();
+                };
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(token).then(done).catch(fallback);
+                } else {
+                    fallback();
+                }
+            });
+        })();
+    </script>
+</body>
+</html>
