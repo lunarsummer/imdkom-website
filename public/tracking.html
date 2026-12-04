@@ -414,8 +414,18 @@
             jokulJsPromise = new Promise(function (resolve, reject) {
                 const s = document.createElement('script');
                 s.src = jsUrl;
-                s.onload = function () { resolve(); };
-                s.onerror = function () { reject(new Error('Gagal memuat DOKU Checkout. Muat ulang halaman lalu coba lagi.')); };
+                s.onload = function () {
+                    if (typeof window.loadJokulCheckout === 'function') {
+                        resolve();
+                    } else {
+                        jokulJsPromise = null;
+                        reject(new Error('Gagal memuat DOKU Checkout. Muat ulang halaman lalu coba lagi.'));
+                    }
+                };
+                s.onerror = function () {
+                    jokulJsPromise = null;
+                    reject(new Error('Gagal memuat DOKU Checkout. Muat ulang halaman lalu coba lagi.'));
+                };
                 document.head.appendChild(s);
             });
             return jokulJsPromise;

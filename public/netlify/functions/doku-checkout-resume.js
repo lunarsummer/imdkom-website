@@ -62,9 +62,10 @@ exports.handler = async function (event) {
     const SECRET_KEY = process.env.DOKU_SECRET_KEY || '';
     const env = (process.env.DOKU_ENV || 'sandbox').toLowerCase();
     const HOST = env === 'production' ? 'https://api.doku.com' : 'https://api-sandbox.doku.com';
-    const CHECKOUT_JS = env === 'production'
-        ? 'https://jokul.doku.com/jokul-checkout-js/v1/jokul-checkout-1.0.0.js'
-        : 'https://sandbox.doku.com/jokul-checkout-js/v1/jokul-checkout-1.0.0.js';
+    // Loader Jokul bersifat environment-agnostic (mendukung origin staging/sandbox).
+    // URL sandbox.doku.com saat ini rusak (mengembalikan HTML Webflow + nosniff),
+    // jadi selalu pakai loader production.
+    const CHECKOUT_JS = 'https://jokul.doku.com/jokul-checkout-js/v1/jokul-checkout-1.0.0.js';
     const siteRaw = process.env.SITE_URL || process.env.URL || 'https://imdkomyogyakarta.netlify.app';
     let SITE_URL = 'https://imdkomyogyakarta.netlify.app';
     try { SITE_URL = new URL(siteRaw).origin; } catch (e) { /* pakai fallback */ }
