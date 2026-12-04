@@ -54,6 +54,7 @@
         }
 
         * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
         html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
         body {
             margin: 0;
@@ -377,6 +378,10 @@
         const WA_ADMIN = '6285601913435';
 
         const openWaConfirm = function () {
+            if (!lastTracked || lastTracked.statusPembayaran !== 'Terverifikasi') {
+                setPayNote('Konfirmasi WhatsApp tersedia setelah pembayaran terverifikasi.', true);
+                return;
+            }
             const d = lastTracked || {};
             const msg = '*KONFIRMASI PEMBAYARAN DAN PENDAFTARAN IMDKOM*\n\n'
                 + 'Token: ' + (d.token || '') + '\n'
@@ -850,6 +855,10 @@
 
         const handleTrackDownload = async function () {
             if (!lastTracked) return;
+            if (lastTracked.statusPembayaran !== 'Terverifikasi') {
+                setPayNote('Kwitansi baru bisa diunduh setelah pembayaran terverifikasi.', true);
+                return;
+            }
             fillTrackReceipt();
             const source = document.getElementById('trackReceipt');
             if (!source) return;
