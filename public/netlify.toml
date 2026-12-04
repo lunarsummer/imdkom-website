@@ -13,10 +13,12 @@
 #   POST /.netlify/functions/doku-checkout-resume
 #   GET  /.netlify/functions/doku-status?orderId=... (invoice DOKU)
 #   POST /.netlify/functions/doku-notify  (webhook DOKU)
+#   POST /.netlify/functions/doku-reconcile (fallback verifikasi status)
 # Set env DOKU_CLIENT_ID, DOKU_SECRET_KEY, DOKU_ENV=sandbox|production
 # ============================================================
 [functions]
   directory = "netlify/functions"
+  included_files = ["netlify/lib/**"]
 
 # ============================================================
 # EDGE FUNCTIONS

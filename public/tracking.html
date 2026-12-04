@@ -423,9 +423,24 @@
 
         // Tunggu webhook menandai lunas di Firestore.
         // Fallback: cek langsung ke DOKU tiap 2 siklus (jaga-jaga webhook lambat/belum diset).
+        const reconcilePayment = async function (orderId, token, wa4) {
+            if (!orderId || !token || !/^\d{4}$/.test(String(wa4 || ''))) return null;
+            try {
+                const res = await fetch('/.netlify/functions/doku-reconcile', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ orderId: orderId, token: token, wa4: wa4 })
+                });
+                const data = await res.json().catch(function () { return {}; });
+                if (res.ok && data && data.paid) return data;
+                return null;
+            } catch (e) { return null; }
+        };
+
         const waitForSettlement = function (token) {
             if (settlementPoll) clearInterval(settlementPoll);
             let tries = 0;
+            let reconcileTries = 0;
             setPayNote('Menunggu pembayaran DOKU… status diperbarui otomatis. Jangan tutup halaman ini.', false);
             settlementPoll = setInterval(async function () {
                 tries++;
@@ -444,6 +459,36 @@
                         const res = await fetch('/.netlify/functions/doku-status?orderId=' + encodeURIComponent(lastResumeOrderId));
                         const data = await res.json();
                         if (data && data.paid) {
+                            reconcileTries++;
+                            const rec = await reconcilePayment(lastResumeOrderId, token, lastWa4);
+                            if (rec) {
+                                reconcileTries = 0;
+                                try {
+                                    const synced = await getDoc(doc(db, 'tracking', token));
+                                    if (synced.exists()) {
+                                        clearInterval(settlementPoll); settlementPoll = null;
+                                        lastTracked = Object.assign({ token: token }, synced.data());
+                                        setPayNote('', false);
+                                        renderTracking(lastTracked);
+                                        return;
+                                    }
+                                } catch (e) { /* abaikan, pakai data DOKU */ }
+                                clearInterval(settlementPoll); settlementPoll = null;
+                                lastTracked = Object.assign({}, lastTracked, {
+                                    statusPembayaran: 'Terverifikasi',
+                                    transactionId: rec.transactionId || data.transactionId || '',
+                                    settlementTime: rec.settlementTime || data.settlementTime || data.transactionTime || '',
+                                    paymentType: rec.paymentType || data.paymentType || lastTracked.paymentType || ''
+                                });
+                                setPayNote('', false);
+                                renderTracking(lastTracked);
+                                return;
+                            }
+                            if (reconcileTries < 3) {
+                                setPayNote('Pembayaran terdeteksi. Menyinkronkan status ke server…', false);
+                                return;
+                            }
+                            reconcileTries = 0;
                             clearInterval(settlementPoll); settlementPoll = null;
                             lastTracked = Object.assign({}, lastTracked, {
                                 statusPembayaran: 'Terverifikasi',
@@ -451,7 +496,7 @@
                                 settlementTime: data.settlementTime || data.transactionTime || '',
                                 paymentType: data.paymentType || lastTracked.paymentType || ''
                             });
-                            setPayNote('', false);
+                            setPayNote('Pembayaran lunas. Sinkronisasi server tertunda — admin akan memverifikasi otomatis.', false);
                             renderTracking(lastTracked);
                             return;
                         }

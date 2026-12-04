@@ -1543,12 +1543,28 @@
 
         // ================= KWITANSI: deteksi lunas (primary: webhook Firestore; fallback: DOKU) =================
         let settlementWatcher = null;
+        let reconcileAttempts = 0;
+        let syncWarningPending = false;
         const CHECK_BTN_ID = 'payCheckStatusBtn';
         const MIN_TRIES_BEFORE_HINT = 24;   // ~2 menit @5s
         const MAX_TRIES = 72;               // ~6 menit @5s
 
         const stopSettlementWatch = function () {
             if (settlementWatcher) { clearInterval(settlementWatcher); settlementWatcher = null; }
+        };
+
+        const reconcilePayment = async function (orderId, token, wa4) {
+            if (!orderId || !token || !/^\d{4}$/.test(String(wa4 || ''))) return null;
+            try {
+                const res = await fetch('/.netlify/functions/doku-reconcile', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ orderId: orderId, token: token, wa4: wa4 })
+                });
+                const data = await res.json().catch(function () { return {}; });
+                if (res.ok && data && data.paid) return data;
+                return null;
+            } catch (e) { return null; }
         };
 
         // Cek sekali ke dua sumber. Mengembalikan { lunas, expired, paidAt, txId }.
@@ -1559,19 +1575,54 @@
                 if (trSnap.exists()) {
                     const td = trSnap.data();
                     if (td.statusPembayaran === 'Terverifikasi') {
+                        reconcileAttempts = 0;
                         return { lunas: true, via: 'webhook', paidAt: td.settlementTime || '', txId: td.transactionId || '' };
                     }
                 }
             } catch (e) { /* abaikan, coba fallback DOKU */ }
 
-            // 2. Fallback: status endpoint DOKU
+            // 2. Fallback: status endpoint DOKU + rekonsiliasi server-side.
             const oid = (dokuSession && dokuSession.orderId) ? dokuSession.orderId : token;
             try {
                 const res = await fetch('/.netlify/functions/doku-status?orderId=' + encodeURIComponent(oid));
                 const data = await res.json();
                 if (res.ok) {
                     if (data.paid) {
-                        return { lunas: true, via: 'doku', paidAt: data.settlementTime || data.transactionTime || '', txId: data.transactionId || '' };
+                        const wa4 = (dokuSession && dokuSession.wa4) || String((pendingPayment && pendingPayment.wa) || '').replace(/\D/g, '').slice(-4);
+                        reconcileAttempts++;
+                        const rec = await reconcilePayment(oid, token, wa4);
+                        if (rec) {
+                            reconcileAttempts = 0;
+                            try {
+                                const fresh = await getDoc(doc(db, 'tracking', token));
+                                if (fresh.exists()) {
+                                    const fd = fresh.data();
+                                    return {
+                                        lunas: true,
+                                        via: 'reconcile',
+                                        paidAt: fd.settlementTime || rec.settlementTime || data.settlementTime || data.transactionTime || '',
+                                        txId: fd.transactionId || rec.transactionId || data.transactionId || ''
+                                    };
+                                }
+                            } catch (e) { /* abaikan, pakai data DOKU */ }
+                            return {
+                                lunas: true,
+                                via: 'reconcile',
+                                paidAt: rec.settlementTime || data.settlementTime || data.transactionTime || '',
+                                txId: rec.transactionId || data.transactionId || ''
+                            };
+                        }
+                        if (reconcileAttempts < 3) {
+                            return { lunas: false, syncPending: true };
+                        }
+                        reconcileAttempts = 0;
+                        return {
+                            lunas: true,
+                            via: 'doku',
+                            syncWarning: true,
+                            paidAt: data.settlementTime || data.transactionTime || '',
+                            txId: data.transactionId || ''
+                        };
                     }
                     return { lunas: false, expired: !!data.dead };
                 }
@@ -1584,6 +1635,7 @@
             if (!lastTicketData) lastTicketData = {};
             lastTicketData.paidAt = result.paidAt || '';
             lastTicketData.idTransaksi = result.txId || '';
+            syncWarningPending = !!result.syncWarning;
             stopSettlementWatch();
             onPaymentLunas();
         };
@@ -1591,11 +1643,18 @@
         const startSettlementWatch = function () {
             if (settlementWatcher) return;
             let tries = 0;
+            reconcileAttempts = 0;
+            syncWarningPending = false;
             settlementWatcher = setInterval(async function () {
                 tries++;
                 const result = await checkSettlementOnce();
                 if (result.lunas) {
                     applyLunasResult(result);
+                    return;
+                }
+                if (result.syncPending) {
+                    const note = document.getElementById('payNowNote');
+                    if (note) { note.textContent = 'Pembayaran terdeteksi. Menyinkronkan status ke server…'; note.classList.remove('hidden'); }
                     return;
                 }
                 if (result.expired) {
@@ -1626,6 +1685,12 @@
             const result = await checkSettlementOnce();
             if (result.lunas) {
                 applyLunasResult(result);
+                return;
+            }
+            if (result.syncPending) {
+                const note = document.getElementById('payNowNote');
+                if (note) { note.textContent = 'Pembayaran terdeteksi. Menyinkronkan status ke server…'; note.classList.remove('hidden'); }
+                if (btn) { btn.disabled = false; btn.innerHTML = '<span>Periksa Status Pembayaran</span>'; }
                 return;
             }
             if (result.expired) {
@@ -1664,7 +1729,10 @@
             const successTitle = document.getElementById('regSuccessTitle');
             const successHint = document.getElementById('regSuccessHint');
             if (successTitle) { successTitle.textContent = 'Pembayaran Anda Sukses!'; successTitle.style.color = '#047857'; }
-            if (successHint) { successHint.textContent = 'Pembayaran sudah lunas dan terverifikasi. Kwitansi & konfirmasi WhatsApp tersedia di bawah.'; }
+            if (successHint) {
+                successHint.textContent = 'Pembayaran sudah lunas dan terverifikasi. Kwitansi & konfirmasi WhatsApp tersedia di bawah.'
+                    + (syncWarningPending ? ' Catatan: sinkronisasi otomatis tertunda; admin akan memverifikasi pembayaran Anda.' : '');
+            }
             qrisToastShown = false;
             showQrisToast('success', 'Pembayaran terverifikasi', 'Pembayaran Anda sudah berhasil. Kwitansi dan konfirmasi WhatsApp tersedia di bawah.');
         };
@@ -1894,6 +1962,8 @@
             }
             if (!alamatVal && pendingPayment && pendingPayment.alamat) alamatVal = pendingPayment.alamat;
             const emailVal = (document.getElementById('regEmail') || {}).value || (pendingPayment && pendingPayment.email) || '';
+            const waVal = (document.getElementById('regWa') || {}).value || (pendingPayment && pendingPayment.wa) || '';
+            const wa4Val = String(waVal).replace(/\D/g, '').slice(-4);
             const kodeReferralDoku = appliedReferral
                 ? appliedReferral.code
                 : (referralCleared ? '' : ((pendingPayment && pendingPayment.kodeReferral) || ''));
@@ -1909,7 +1979,7 @@
                         kodeReferral: kodeReferralDoku,
                         kelas: currentKelas,
                         nama: (document.getElementById('regNama') || {}).value || (pendingPayment && pendingPayment.nama) || 'Peserta',
-                        wa: (document.getElementById('regWa') || {}).value || (pendingPayment && pendingPayment.wa) || '',
+                        wa: waVal,
                         email: emailVal,
                         alamat: alamatVal
                     })
@@ -1925,7 +1995,7 @@
                 const message = (data && data.error) || ('HTTP ' + res.status);
                 return { ok: false, code: code, message: message, referralError: code.indexOf('REFERRAL_') === 0 };
             }
-            dokuSession = { paymentUrl: data.paymentUrl, checkoutJsUrl: data.checkoutJsUrl, orderId: data.orderId, createdAt: Date.now() };
+            dokuSession = { paymentUrl: data.paymentUrl, checkoutJsUrl: data.checkoutJsUrl, orderId: data.orderId, wa4: wa4Val, createdAt: Date.now() };
             dokuSessionSource = 'fresh';
             savePendingPayment({ dokuSession: dokuSession });
             return { ok: true, data: dokuSession, grossAmount: data.grossAmount, potonganReferral: data.potonganReferral, kodeReferral: kodeReferralDoku };

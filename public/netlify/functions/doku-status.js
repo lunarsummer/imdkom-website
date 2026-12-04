@@ -5,27 +5,9 @@
 //       DOKU_ENV = sandbox | production (default: sandbox)
 // ============================================================
 
-const crypto = require('crypto');
-
-const json = (statusCode, body) => ({
-    statusCode,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-    body: JSON.stringify(body)
-});
-
-const dokuSignature = (clientId, secretKey, requestId, timestamp, target) => {
-    const str = `Client-Id:${clientId}\nRequest-Id:${requestId}\nRequest-Timestamp:${timestamp}\nRequest-Target:${target}`;
-    return 'HMACSHA256=' + crypto.createHmac('sha256', secretKey).update(str).digest('base64');
-};
+const { json, fetchDokuStatus } = require('../lib/doku-lib');
 
 exports.handler = async function (event) {
-    const CLIENT_ID = process.env.DOKU_CLIENT_ID || '';
-    const SECRET_KEY = process.env.DOKU_SECRET_KEY || '';
-    const env = (process.env.DOKU_ENV || 'sandbox').toLowerCase();
-    const HOST = env === 'production' ? 'https://api.doku.com' : 'https://api-sandbox.doku.com';
-
-    if (!CLIENT_ID || !SECRET_KEY) return json(500, { error: 'DOKU_CLIENT_ID / DOKU_SECRET_KEY belum diset di Netlify.' });
-
     const params = event.queryStringParameters || {};
     // Pertahankan case asli: suffix invoice DOKU (base36) case-sensitive.
     const orderId = String(params.orderId || params.order_id || '').trim();
@@ -36,52 +18,25 @@ exports.handler = async function (event) {
         return json(400, { error: 'orderId tidak valid.' });
     }
 
-    const target = '/orders/v1/status/' + orderId;
-    const requestId = crypto.randomUUID();
-    const timestamp = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
-    const signature = dokuSignature(CLIENT_ID, SECRET_KEY, requestId, timestamp, target);
-
-    let resp;
-    try {
-        resp = await fetch(`${HOST}${target}`, {
-            headers: {
-                'Client-Id': CLIENT_ID,
-                'Request-Id': requestId,
-                'Request-Timestamp': timestamp,
-                'Signature': signature,
-                'Accept': 'application/json'
-            }
-        });
-    } catch (err) {
-        return json(502, { error: 'Gagal menghubungi DOKU: ' + err.message });
+    const result = await fetchDokuStatus({ orderId });
+    if (!result.ok) {
+        const body = { error: result.error };
+        if (result.status) body.status = result.status;
+        if (result.details) body.details = result.details;
+        return json(result.statusCode || 502, body);
     }
-
-    const data = await resp.json().catch(() => ({}));
-
-    if (resp.status === 404) {
-        return json(404, { error: 'Transaksi tidak ditemukan', status: 'not_found' });
-    }
-    if (!resp.ok) {
-        const msgs = data && data.error_messages
-            ? (Array.isArray(data.error_messages) ? data.error_messages.join(' | ') : String(data.error_messages))
-            : (data && data.message ? data.message : 'DOKU menolak verifikasi status');
-        return json(502, { error: msgs, details: data });
-    }
-
-    const tr = (data && data.transaction) || {};
-    const status = String(tr.status || '').toUpperCase();
 
     return json(200, {
         orderId,
-        status,
-        paid: status === 'SUCCESS',
+        status: result.status,
+        paid: result.paid,
         // FAILED belum final (customer masih bisa memilih metode lain di halaman
         // Checkout); hanya EXPIRED yang mengakhiri sesi pembayaran.
-        dead: status === 'EXPIRED',
-        transactionId: tr.id || tr.original_request_id || '',
-        grossAmount: (data.order && data.order.amount) || '',
-        paymentType: (data.channel && (data.channel.id || data.channel.code)) || (data.service && (data.service.id || data.service.code)) || '',
-        settlementTime: status === 'SUCCESS' ? (tr.date || '') : '',
-        transactionTime: tr.date || ''
+        dead: result.dead,
+        transactionId: result.transactionId,
+        grossAmount: result.grossAmount,
+        paymentType: result.paymentType,
+        settlementTime: result.settlementTime,
+        transactionTime: result.transactionTime
     });
 };
