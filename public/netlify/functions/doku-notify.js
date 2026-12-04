@@ -3,10 +3,9 @@
 // POST /.netlify/functions/doku-notify
 //
 // Dipanggil OTOMATIS oleh DOKU saat status transaksi berubah.
-// Set di DOKU Back Office:
+// Set di DOKU Back Office (per channel):
 //   Settings > Payment Settings > <channel> > Notification URL
 //   = https://<domain>/.netlify/functions/doku-notify
-// (atau lewat additional_info.override_notification_url saat membuat checkout)
 //
 // Keamanan: header `Signature` diverifikasi memakai Secret Key DOKU.
 // Auth Firestore pakai Service Account (env FIREBASE_SERVICE_ACCOUNT,
@@ -120,8 +119,9 @@ exports.handler = async function (event) {
     const settlementTime = String((body.transaction && body.transaction.date) || new Date().toISOString());
 
     const patchFields = buildPatchFields({ channelCode, acquirer, store, transactionId, settlementTime });
+    patchFields.webhookConfirmedAt = { stringValue: patchFields.updatedAt.stringValue };
     const applied = await applyPaidStatus({ accessToken, baseToken, patchFields });
-    if (applied.alreadyPaid) console.log('Notify DOKU: tracking sudah lunas, patch idempoten. token=%s', baseToken);
+    console.log('Notify DOKU: webhookConfirmedAt=%s token=%s alreadyPaid=%s', patchFields.webhookConfirmedAt.stringValue, baseToken, applied.alreadyPaid);
 
     return json(200, { received: true, status: 'paid' });
 };

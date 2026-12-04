@@ -122,9 +122,10 @@ exports.handler = async function (event) {
     const settlementTime = String(st.settlementTime || st.transactionTime || new Date().toISOString());
 
     const patchFields = buildPatchFields({ channelCode, acquirer, store, transactionId, settlementTime });
+    patchFields.reconcileConfirmedAt = { stringValue: patchFields.updatedAt.stringValue };
     const applied = await applyPaidStatus({ accessToken, baseToken: token, patchFields });
 
-    console.log('Reconcile DOKU: token=%s orderId=%s status=SUCCESS alreadyPaid=%s', token, orderId, applied.alreadyPaid);
+    console.log('Reconcile DOKU: token=%s orderId=%s status=SUCCESS alreadyPaid=%s reconcileConfirmedAt=%s', token, orderId, applied.alreadyPaid, patchFields.reconcileConfirmedAt.stringValue);
 
     return json(200, {
         paid: true,

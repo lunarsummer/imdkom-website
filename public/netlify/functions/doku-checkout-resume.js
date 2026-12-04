@@ -138,10 +138,7 @@ exports.handler = async function (event) {
             auto_redirect: false
         },
         payment: { payment_due_date: 60 },
-        customer: { name: namaPeserta },
-        additional_info: {
-            override_notification_url: SITE_URL + '/.netlify/functions/doku-notify'
-        }
+        customer: { name: namaPeserta }
     };
 
     const bodyStr = JSON.stringify(payload);

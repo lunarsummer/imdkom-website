@@ -228,9 +228,6 @@ exports.handler = async function (event) {
         payment: { payment_due_date: 60 },
         customer: {
             name: nama
-        },
-        additional_info: {
-            override_notification_url: SITE_URL + '/.netlify/functions/doku-notify'
         }
     };
     if (email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) payload.customer.email = email;
