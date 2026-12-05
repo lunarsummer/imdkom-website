@@ -198,6 +198,7 @@ async function main() {
       ["#/documentations", "Dokumentasi"],
       ["#/jobs", "Karir"],
       ["#/settings", "Pengaturan"],
+      ["#/payment-settings", "Metode Pembayaran"],
       ["#/landing-page", "Landing Page"],
     ];
 
@@ -215,6 +216,36 @@ async function main() {
         loading: state.loading,
         failed: state.failed,
       });
+    }
+
+    await evaluate(`location.hash = '#/payment-settings'`);
+    const refReady = await waitFor(
+      "!!document.getElementById('addReferralBtn') && !!document.querySelector('#referralRows .ref-row')",
+      12000
+    );
+    record("ui:referral-form", refReady);
+    if (refReady) {
+      await evaluate(`(() => {
+        const rows = document.querySelectorAll('#referralRows .ref-row');
+        const row = rows[rows.length - 1];
+        const set = (sel, v) => { const el = row.querySelector(sel); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+        set('.ref-code', 'E2EREF');
+        set('.ref-value', '10');
+        return true;
+      })()`);
+      await evaluate("document.getElementById('saveReferralBtn').click()");
+      const refSaved = await waitFor(`(async () => {
+        const db = await import('/src/lib/db.js');
+        const r = await db.fetchDoc('referrals', 'E2EREF');
+        return !!r && r.value === 10 && r.type === 'percent';
+      })()`, 12000);
+      const refState = await evaluate(`(async () => {
+        const db = await import('/src/lib/db.js');
+        const r = await db.fetchDoc('referrals', 'E2EREF');
+        if (r) await db.deleteDocument('referrals', 'E2EREF');
+        return { code: r && r.code, value: r && r.value, type: r && r.type };
+      })()`);
+      record("ui:referral-create", refSaved && refState.code === "E2EREF", refState);
     }
 
     await evaluate(`location.hash = '#/testimonials/new'`);
