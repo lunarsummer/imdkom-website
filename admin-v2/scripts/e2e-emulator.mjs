@@ -1,0 +1,340 @@
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import { seedEmulator } from "./seed-emulator.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const APP_URL = "http://127.0.0.1:4718/";
+const VITE_PORT = 4718;
+const CDP_PORT = 9224;
+
+const results = [];
+const consoleErrors = [];
+
+function record(check, ok, extra = {}) {
+  results.push({ check, ok, ...extra });
+}
+
+function findChrome() {
+  const candidates = [
+    process.env.CHROME_PATH,
+    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+    path.join(process.env.LOCALAPPDATA || "", "Google\\Chrome\\Application\\chrome.exe"),
+    "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+    "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+  ].filter(Boolean);
+  return candidates.find((p) => existsSync(p));
+}
+
+async function waitHttp(url, timeoutMs = 30000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) return true;
+    } catch {}
+    await sleep(400);
+  }
+  return false;
+}
+
+async function getPageTarget() {
+  for (let i = 0; i < 60; i++) {
+    try {
+      const res = await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`);
+      const list = await res.json();
+      const page = list.find((t) => t.type === "page");
+      if (page && page.webSocketDebuggerUrl) return page;
+    } catch {}
+    await sleep(300);
+  }
+  throw new Error("Tidak menemukan target Chrome DevTools");
+}
+
+function connectCdp(url) {
+  const ws = new WebSocket(url);
+  let id = 0;
+  const pending = new Map();
+  const ready = new Promise((resolve, reject) => {
+    ws.addEventListener("open", resolve, { once: true });
+    ws.addEventListener("error", reject, { once: true });
+  });
+  ws.addEventListener("message", (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.id && pending.has(msg.id)) {
+      pending.get(msg.id)(msg);
+      pending.delete(msg.id);
+    }
+  });
+  const send = (method, params = {}) =>
+    new Promise((resolve) => {
+      const mid = ++id;
+      pending.set(mid, resolve);
+      ws.send(JSON.stringify({ id: mid, method, params }));
+    });
+  return { ws, ready, send };
+}
+
+async function main() {
+  const seed = await seedEmulator();
+  record("seed:admin", Boolean(seed.admin.uid), { email: seed.admin.email });
+  record("seed:data", seed.seededDocs > 0, { docs: seed.seededDocs });
+
+  const vite = spawn(
+    process.execPath,
+    [path.join(ROOT, "node_modules", "vite", "bin", "vite.js"), "--port", String(VITE_PORT), "--strictPort", "--host", "127.0.0.1"],
+    { cwd: ROOT, env: { ...process.env, VITE_USE_EMULATOR: "true" }, stdio: ["ignore", "pipe", "pipe"] }
+  );
+  let viteErr = "";
+  vite.stderr.on("data", (d) => (viteErr += d.toString()));
+
+  const chromePath = findChrome();
+  if (!chromePath) throw new Error("Chrome/Edge tidak ditemukan");
+  const profile = mkdtempSync(path.join(os.tmpdir(), "imdkom-emu-"));
+  const chrome = spawn(
+    chromePath,
+    [
+      "--headless=new",
+      "--no-sandbox",
+      "--disable-gpu",
+      "--disable-dev-shm-usage",
+      "--no-first-run",
+      "--no-default-browser-check",
+      `--remote-debugging-port=${CDP_PORT}`,
+      `--user-data-dir=${profile}`,
+      "about:blank",
+    ],
+    { stdio: ["ignore", "pipe", "pipe"] }
+  );
+
+  let cdp;
+  try {
+    if (!(await waitHttp(APP_URL, 30000))) {
+      throw new Error(`Vite tidak siap. ${viteErr.slice(0, 400)}`);
+    }
+    const target = await getPageTarget();
+    cdp = connectCdp(target.webSocketDebuggerUrl);
+    await cdp.ready;
+    const { send } = cdp;
+
+    const evaluate = async (expression, awaitPromise = true) => {
+      const res = await send("Runtime.evaluate", {
+        expression,
+        returnByValue: true,
+        awaitPromise,
+        userGesture: true,
+      });
+      if (res.result && res.result.exceptionDetails) {
+        throw new Error(res.result.exceptionDetails.text || "evaluate error");
+      }
+      return res.result && res.result.result ? res.result.result.value : undefined;
+    };
+
+    const waitFor = async (expression, timeoutMs = 15000) => {
+      const start = Date.now();
+      while (Date.now() - start < timeoutMs) {
+        try {
+          if (await evaluate(expression)) return true;
+        } catch {}
+        await sleep(250);
+      }
+      return false;
+    };
+
+    await send("Page.enable");
+    await send("Runtime.enable");
+    await send("Page.addScriptToEvaluateOnNewDocument", {
+      source: `
+        window.__errs = [];
+        addEventListener('error', (e) => window.__errs.push('error: ' + String(e.message)));
+        addEventListener('unhandledrejection', (e) => window.__errs.push('unhandled: ' + String(e.reason && (e.reason.message || e.reason))));
+        const __origErr = console.error;
+        console.error = (...a) => { window.__errs.push(a.map((x) => (x && x.message) || String(x)).join(' ')); __origErr(...a); };
+      `,
+    });
+    await send("Page.navigate", { url: APP_URL });
+
+    const loginReady = await waitFor("!!document.getElementById('loginForm')", 20000);
+    record("app:login-form", loginReady);
+    if (!loginReady) throw new Error("Form login tidak muncul");
+
+    await evaluate(`(async () => {
+      const setVal = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+      setVal('email', ${JSON.stringify(seed.admin.email)});
+      setVal('password', ${JSON.stringify(seed.admin.password)});
+      document.getElementById('loginForm').requestSubmit();
+      return true;
+    })()`);
+
+    const loggedIn = await waitFor(
+      "location.hash === '#/dashboard' && (document.querySelector('h1')||{}).textContent.trim().includes('Dashboard')",
+      25000
+    );
+    record("auth:login", loggedIn);
+    if (!loggedIn) {
+      const err = await evaluate("document.getElementById('loginError') ? document.getElementById('loginError').textContent : ''");
+      throw new Error(`Login gagal: ${err || "unknown"}`);
+    }
+
+    const routes = [
+      ["#/dashboard", "Dashboard"],
+      ["#/registrations", "Registrasi Peserta"],
+      ["#/registrations/reg-seed-1", "Detail Pendaftar"],
+      ["#/consultations", "Konsultasi"],
+      ["#/program-submissions", "Review Usulan Program"],
+      ["#/tentors", "Tentor"],
+      ["#/programs", "Daftar Program"],
+      ["#/programs/prog-seed-1", "Edit Program"],
+      ["#/services", "Computer Service"],
+      ["#/pricelists", "Pricelist"],
+      ["#/pc-components", "PC Components"],
+      ["#/pc-components/cpu-e2e-seed", "Edit Komponen"],
+      ["#/testimonials", "Testimoni"],
+      ["#/faq", "FAQ"],
+      ["#/documentations", "Dokumentasi"],
+      ["#/jobs", "Karir"],
+      ["#/settings", "Pengaturan"],
+      ["#/landing-page", "Landing Page"],
+    ];
+
+    for (const [hash, needle] of routes) {
+      await evaluate(`location.hash = ${JSON.stringify(hash)}`);
+      const ok = await waitFor(
+        `(() => { const h = document.querySelector('h1'); return !!h && h.textContent.trim().includes(${JSON.stringify(needle)}); })()`,
+        15000
+      );
+      await sleep(900);
+      const state = await evaluate(
+        `(() => { const t = document.body.innerText; return { loading: t.includes('Memuat'), failed: t.includes('Gagal memuat') }; })()`
+      );
+      record(`route:${hash}`, ok && !state.failed, {
+        loading: state.loading,
+        failed: state.failed,
+      });
+    }
+
+    await evaluate(`location.hash = '#/testimonials/new'`);
+    const formReady = await waitFor("!!document.getElementById('saveBtn')", 10000);
+    record("ui:testimonial-form", formReady);
+    if (formReady) {
+      await evaluate(`(async () => {
+        const setVal = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+        setVal('nama', 'UI E2E Testimonial');
+        setVal('teks', 'Dibuat otomatis lewat form UI pada emulator.');
+        document.getElementById('saveBtn').click();
+        return true;
+      })()`);
+      const saved = await waitFor(
+        "location.hash === '#/testimonials' && document.body.innerText.includes('UI E2E Testimonial')",
+        15000
+      );
+      record("ui:testimonial-create", saved);
+      const cleanup = await evaluate(`(async () => {
+        const db = await import('/src/lib/db.js');
+        const rows = await db.fetchCollection('testimonials');
+        const match = rows.filter((r) => r.nama === 'UI E2E Testimonial');
+        for (const r of match) await db.deleteDocument('testimonials', r.id);
+        return { removed: match.length };
+      })()`);
+      record("ui:testimonial-cleanup", cleanup.removed >= 1, cleanup);
+    }
+
+    await evaluate(`location.hash = '#/registrations/reg-seed-1'`);
+    const verifyReady = await waitFor("!!document.getElementById('verifyPaymentBtn')", 12000);
+    record("ui:verify-button", verifyReady);
+    if (verifyReady) {
+      await evaluate("document.getElementById('verifyPaymentBtn').click()");
+      const verified = await waitFor("!document.getElementById('verifyPaymentBtn')", 12000);
+      const dbState = await evaluate(`(async () => {
+        const db = await import('/src/lib/db.js');
+        const reg = await db.fetchDoc('registrations', 'reg-seed-1');
+        const track = await db.fetchDoc('tracking', ${JSON.stringify(seed.token)});
+        return {
+          reg: reg && reg.statusPembayaran,
+          track: track && track.statusPembayaran,
+        };
+      })()`);
+      record("ui:verify-payment", verified && dbState.reg === 'Terverifikasi' && dbState.track === 'Terverifikasi', dbState);
+    }
+
+    const dataLayer = await evaluate(`(async () => {
+      const db = await import('/src/lib/db.js');
+      const out = {};
+      const ref = await db.createDoc('testimonials', {
+        nama: 'DL E2E', teks: 'data layer', program: 'QA', foto: '', order: 99, aktif: true,
+        createdAt: db.nowISO(), updatedAt: db.nowISO(),
+      });
+      const id = ref.id;
+      out.create = (await db.fetchDoc('testimonials', id))?.nama === 'DL E2E';
+      await db.updateDocument('testimonials', id, { nama: 'DL E2E Updated' });
+      out.update = (await db.fetchDoc('testimonials', id))?.nama === 'DL E2E Updated';
+      await db.deleteDocument('testimonials', id);
+      out.delete = (await db.fetchDoc('testimonials', id)) === null;
+
+      const before = await db.fetchDoc('landingPage', 'content');
+      await db.setDocument('landingPage', 'content', { __e2e: 'ok' }, true);
+      const after = await db.fetchDoc('landingPage', 'content');
+      out.merge = after?.__e2e === 'ok' && after?.hero?.heading === before?.hero?.heading;
+
+      await db.setDocument('pc_components', 'cpu-e2e-write', {
+        kategori: 'cpu', nama: 'E2E CPU', brand: 'QA', order: 999, aktif: true,
+        spesifikasi: { socket: 'LGA1700', core: 8, thread: 16, ramSupport: ['DDR5'] },
+        createdAt: db.nowISO(), updatedAt: db.nowISO(),
+      }, false);
+      const cpu = await db.fetchDoc('pc_components', 'cpu-e2e-write');
+      out.pcWrite = cpu?.spesifikasi?.socket === 'LGA1700' && Array.isArray(cpu?.spesifikasi?.ramSupport);
+      await db.deleteDocument('pc_components', 'cpu-e2e-write');
+      out.pcDelete = (await db.fetchDoc('pc_components', 'cpu-e2e-write')) === null;
+
+      return out;
+    })()`);
+    record("data:crud-testimonials", dataLayer.create && dataLayer.update && dataLayer.delete, dataLayer);
+    record("data:merge-landing", dataLayer.merge, dataLayer);
+    record("data:pc-components", dataLayer.pcWrite && dataLayer.pcDelete, dataLayer);
+
+    const errs = await evaluate("window.__errs || []");
+    consoleErrors.push(...errs);
+  } finally {
+    try {
+      if (cdp) cdp.ws.close();
+    } catch {}
+    try {
+      spawn("taskkill", ["/PID", String(chrome.pid), "/T", "/F"], { stdio: "ignore" });
+    } catch {}
+    try {
+      vite.kill();
+    } catch {}
+    await sleep(500);
+    try {
+      rmSync(profile, { recursive: true, force: true });
+    } catch {}
+  }
+
+  const failed = results.filter((r) => !r.ok);
+  const report = {
+    summary: {
+      total: results.length,
+      passed: results.length - failed.length,
+      failed: failed.length,
+      consoleErrors: consoleErrors.length,
+    },
+    results,
+    consoleErrors,
+  };
+  console.log("E2E_RESULT " + JSON.stringify(report, null, 2));
+  process.exit(failed.length || consoleErrors.length ? 1 : 0);
+}
+
+main().catch((error) => {
+  const report = {
+    summary: { total: results.length, passed: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length, fatal: String(error) },
+    results,
+    consoleErrors,
+  };
+  console.log("E2E_RESULT " + JSON.stringify(report, null, 2));
+  process.exit(1);
+});
