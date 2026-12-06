@@ -132,22 +132,25 @@ svg {
 }
 
 .rail-mark {
-  height: 42px;
-  min-width: 62px;
+  width: 46px;
+  height: 46px;
+  min-width: 0;
   flex: 0 0 auto;
   display: grid;
   place-items: center;
-  padding: 6px 9px;
+  padding: 0;
   background: #ffffff;
-  border-radius: 9px;
+  border-radius: 50%;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
 }
 
 .rail-logo {
   display: block;
-  height: 29px;
-  width: auto;
-  max-width: 96px;
+  width: 38px;
+  height: auto;
+  max-width: 38px;
+  max-height: 38px;
   object-fit: contain;
 }
 
