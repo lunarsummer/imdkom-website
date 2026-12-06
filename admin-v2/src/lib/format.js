@@ -65,3 +65,14 @@ export function debounce(fn, ms = 300) {
     timer = setTimeout(() => fn(...args), ms);
   };
 }
+
+export function paymentMethodLabel(d) {
+  const channel =
+    d.paymentChannel || d.channel || d.dokuChannel || d.paymentMethod || "";
+  if (channel && typeof channel === "string") return channel;
+  const legacy = String(d.metodePembayaran || "").trim();
+  if (legacy && legacy.toLowerCase() !== "snap" && legacy.toLowerCase() !== "doku") {
+    return legacy;
+  }
+  return "DOKU Checkout";
+}

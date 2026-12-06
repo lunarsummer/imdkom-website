@@ -275,6 +275,24 @@ async function main() {
     }
 
     await evaluate(`location.hash = '#/registrations/reg-seed-1'`);
+    const printReady = await waitFor("!!document.getElementById('printFormBtn')", 12000);
+    const receiptHidden = await evaluate("!document.getElementById('printReceiptBtn')");
+    record("ui:print-form-button", printReady);
+    record("ui:print-receipt-gated", printReady && receiptHidden);
+    if (printReady) {
+      await evaluate(`(() => {
+        window.__prints = 0;
+        window.print = () => { window.__prints += 1; };
+        document.getElementById('printFormBtn').click();
+        return true;
+      })()`);
+      const formPrinted = await waitFor(
+        "(window.__prints || 0) > 0 && document.getElementById('printArea').textContent.includes('Form Pendaftaran Kursus')",
+        12000
+      );
+      record("ui:print-form", formPrinted);
+    }
+
     const verifyReady = await waitFor("!!document.getElementById('verifyPaymentBtn')", 12000);
     record("ui:verify-button", verifyReady);
     if (verifyReady) {
@@ -290,6 +308,21 @@ async function main() {
         };
       })()`);
       record("ui:verify-payment", verified && dbState.reg === 'Terverifikasi' && dbState.track === 'Terverifikasi', dbState);
+
+      const receiptReady = await waitFor("!!document.getElementById('printReceiptBtn')", 12000);
+      record("ui:print-receipt-button", receiptReady);
+      if (receiptReady) {
+        await evaluate(`(() => {
+          window.__prints = 0;
+          document.getElementById('printReceiptBtn').click();
+          return true;
+        })()`);
+        const receiptPrinted = await waitFor(
+          "(window.__prints || 0) > 0 && document.getElementById('printArea').textContent.includes('Kwitansi Pembayaran') && document.getElementById('printArea').textContent.includes('LUNAS')",
+          12000
+        );
+        record("ui:print-receipt", receiptPrinted);
+      }
     }
 
     const dataLayer = await evaluate(`(async () => {

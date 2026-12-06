@@ -16,10 +16,11 @@ import {
   fmtDateID,
   formatRupiah,
   toWaLink,
-  initials,
+  paymentMethodLabel,
 } from "../lib/format.js";
 import { refreshIcons } from "../components/icons.js";
 import { toast, setBusy } from "../components/ui.js";
+import { printRegistration } from "../lib/registration-print.js";
 
 function detailField(label, value, span2 = false) {
   return `
@@ -27,17 +28,6 @@ function detailField(label, value, span2 = false) {
       <dt>${escapeHtml(label)}</dt>
       <dd>${escapeHtml(value || "-")}</dd>
     </div>`;
-}
-
-function paymentMethodLabel(d) {
-  const channel =
-    d.paymentChannel || d.channel || d.dokuChannel || d.paymentMethod || "";
-  if (channel && typeof channel === "string") return channel;
-  const legacy = String(d.metodePembayaran || "").trim();
-  if (legacy && legacy.toLowerCase() !== "snap" && legacy.toLowerCase() !== "doku") {
-    return legacy;
-  }
-  return "DOKU Checkout";
 }
 
 export default {
@@ -63,7 +53,8 @@ export default {
             <div class="detail-card"><div class="skeleton" style="height:120px;"></div></div>
           </div>
           <div class="rail-card" id="actionRail" style="display:none;"></div>
-        </div>`,
+        </div>
+        <div id="printArea"></div>`,
     };
   },
 
@@ -213,6 +204,8 @@ export default {
         <i data-lucide="external-link"></i> Buka Tracking Peserta
       </a>
       <div class="rail-divider"></div>
+      <div id="printSlot"></div>
+      <div class="rail-divider"></div>
       <button class="btn btn-danger" id="deleteBtn">
         <i data-lucide="trash-2"></i> Hapus Pendaftaran
       </button>
@@ -224,6 +217,38 @@ export default {
       reg: { id, ...data },
       meta: null,
     };
+
+    let kategoriProgram;
+
+    async function resolveKategori() {
+      if (kategoriProgram !== undefined) return kategoriProgram;
+      const programId = state.reg.programId;
+      if (!programId) {
+        kategoriProgram = "-";
+        return kategoriProgram;
+      }
+      try {
+        const snap = await getDoc(doc(db, "programs", programId));
+        kategoriProgram = snap.exists() ? snap.data().kategori || "-" : "-";
+      } catch (error) {
+        console.error("Gagal membaca kategori program:", error);
+        kategoriProgram = "-";
+      }
+      return kategoriProgram;
+    }
+
+    async function doPrint(kind, button) {
+      setBusy(button, true);
+      try {
+        const kategori = await resolveKategori();
+        printRegistration(kind, state.reg, { kategori });
+      } catch (error) {
+        console.error("Gagal menyiapkan dokumen:", error);
+        toast("Gagal menyiapkan dokumen cetak.", "err");
+      } finally {
+        setBusy(button, false);
+      }
+    }
 
     function renderActions() {
       const paySlot = document.getElementById("paymentSlot");
@@ -247,6 +272,27 @@ export default {
       document
         .getElementById("verifyDataBtn")
         ?.addEventListener("click", (e) => verify("statusVerifikasiData", e.currentTarget));
+
+      const printSlot = document.getElementById("printSlot");
+      if (printSlot) {
+        printSlot.innerHTML = `
+          <button class="btn btn-secondary" id="printFormBtn">
+            <i data-lucide="file-text"></i> Cetak Formulir
+          </button>
+          ${
+            isBayar
+              ? `<button class="btn btn-secondary" id="printReceiptBtn">
+                   <i data-lucide="receipt"></i> Cetak Kwitansi
+                 </button>`
+              : ""
+          }`;
+        document
+          .getElementById("printFormBtn")
+          ?.addEventListener("click", (e) => doPrint("form", e.currentTarget));
+        document
+          .getElementById("printReceiptBtn")
+          ?.addEventListener("click", (e) => doPrint("kwitansi", e.currentTarget));
+      }
       refreshIcons();
     }
 
