@@ -98,11 +98,11 @@ export default {
             </div>
             <div class="panel-body">
               <div style="display:flex;flex-direction:column;gap:10px;">
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid #f0ede4;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);">
                   <span style="font-size:12px;">DOKU Checkout</span>
                   <span class="stamp stamp-ok"><i data-lucide="check"></i>Aktif</span>
                 </div>
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid #f0ede4;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);">
                   <span style="font-size:12px;">Webhook Notifikasi</span>
                   <span class="stamp stamp-info"><i data-lucide="radio"></i>Terhubung</span>
                 </div>

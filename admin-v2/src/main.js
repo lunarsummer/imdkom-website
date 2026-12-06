@@ -11,6 +11,7 @@ import { auth, onAuthStateChanged, signOut } from "./lib/firebase.js";
 import { getUserProfile } from "./lib/auth.js";
 import { shellMarkup, wireShell } from "./components/shell.js";
 import { refreshIcons } from "./components/icons.js";
+import logoUrl from "./assets/imd.svg";
 
 import loginView from "./views/login.js";
 import dashboardView from "./views/dashboard.js";
@@ -95,7 +96,7 @@ function loadingScreen() {
   app.innerHTML = `
     <div style="min-height:100vh;display:grid;place-items:center;background:var(--bg);">
       <div style="text-align:center;">
-        <div class="rail-mark" style="margin:0 auto 14px;">IM</div>
+        <div class="rail-mark" style="margin:0 auto 14px;"><img class="rail-logo" src="${logoUrl}" alt="IMDKOM" /></div>
         <p style="font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);">Memuat console…</p>
       </div>
     </div>`;

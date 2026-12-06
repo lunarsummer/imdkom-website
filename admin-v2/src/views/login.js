@@ -6,6 +6,7 @@ import {
 import { getUserProfile } from "../lib/auth.js";
 import { escapeHtml } from "../lib/format.js";
 import { refreshIcons } from "../components/icons.js";
+import logoUrl from "../assets/imd.svg";
 
 export default {
   key: "login",
@@ -17,7 +18,7 @@ export default {
         <div class="auth">
           <section class="auth-brand">
             <div class="auth-top">
-              <div class="rail-mark">IM</div>
+              <div class="rail-mark"><img class="rail-logo" src="${logoUrl}" alt="IMDKOM" /></div>
               <div class="rail-brand-copy">
                 <strong>IMDKOM</strong>
                 <span>Console</span>

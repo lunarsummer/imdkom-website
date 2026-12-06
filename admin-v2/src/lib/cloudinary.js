@@ -37,18 +37,18 @@ const TEXT = {
 const STYLES = {
   palette: {
     window: "#FFFFFF",
-    windowBorder: "#1b1d20",
-    tabIcon: "#1b1d20",
-    menuIcons: "#1b1d20",
-    textDark: "#1b1d20",
+    windowBorder: "#0d0d0d",
+    tabIcon: "#0d0d0d",
+    menuIcons: "#0d0d0d",
+    textDark: "#0d0d0d",
     textLight: "#FFFFFF",
-    link: "#b97600",
-    action: "#1b1d20",
-    inactiveTabIcon: "#9a9d9f",
+    link: "#0040c0",
+    action: "#0059ff",
+    inactiveTabIcon: "#98a0ac",
     error: "#bf3a2f",
-    inProgress: "#b97600",
+    inProgress: "#0040c0",
     complete: "#1f7a4d",
-    sourceBg: "#faf8f2",
+    sourceBg: "#f7f9fc",
   },
 };
 

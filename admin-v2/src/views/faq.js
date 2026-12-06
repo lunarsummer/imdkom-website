@@ -8,7 +8,7 @@ import { field } from "../components/forms.js";
 
 function item(row, index) {
   return `
-    <div class="faq-item" data-id="${escapeHtml(row.id)}" style="border-bottom:1px solid #f0ede4;">
+    <div class="faq-item" data-id="${escapeHtml(row.id)}" style="border-bottom:1px solid var(--line);">
       <div style="display:flex;align-items:flex-start;gap:12px;padding:14px 18px;">
         <span class="mono" style="color:var(--faint);padding-top:2px;">${String(index + 1).padStart(2, "0")}</span>
         <button type="button" data-toggle style="flex:1;text-align:left;background:none;border:0;padding:0;">

@@ -11,7 +11,7 @@ function card(item) {
     ? item.foto.startsWith("http")
       ? item.foto
       : `../${String(item.foto).replace(/^\.\.\//, "")}`
-    : `https://ui-avatars.com/api/?name=${encodeURIComponent(item.nama || "?")}&background=ffab00&color=1b1d20`;
+    : `https://ui-avatars.com/api/?name=${encodeURIComponent(item.nama || "?")}&background=0059ff&color=ffffff`;
   return `
     <article class="media-card">
       <div class="media-card-cover" style="aspect-ratio:1/1;">

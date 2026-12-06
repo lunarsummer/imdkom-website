@@ -1,6 +1,7 @@
 import { escapeHtml, initials } from "../lib/format.js";
 import { logout } from "../lib/auth.js";
 import { refreshIcons } from "./icons.js";
+import logoUrl from "../assets/imd.svg";
 
 const NAV = [
   { section: "Ringkasan", items: [
@@ -58,7 +59,7 @@ export function shellMarkup({ profile, user, activeKey, crumbs, content }) {
     <div class="app-shell">
       <aside class="rail" id="rail">
         <div class="rail-brand">
-          <div class="rail-mark">IM</div>
+          <div class="rail-mark"><img class="rail-logo" src="${logoUrl}" alt="IMDKOM" /></div>
           <div class="rail-brand-copy">
             <strong>IMDKOM</strong>
             <span>Console</span>

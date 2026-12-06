@@ -11,7 +11,7 @@ function tariffPreview(radius, base, perKm) {
     .map((km) => {
       const value =
         km <= radius ? "GRATIS" : `Rp ${(base + Math.ceil(km - radius) * perKm).toLocaleString("id-ID")}`;
-      return `<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid #f0ede4;font-size:11.5px;">
+      return `<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);font-size:11.5px;">
         <span style="color:var(--muted);">${km} km</span>
         <strong>${value}</strong>
       </div>`;

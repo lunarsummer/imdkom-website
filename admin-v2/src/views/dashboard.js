@@ -97,7 +97,7 @@ export default {
                 ]
                   .map(
                     ([id, label, icon]) => `
-                  <div style="display:flex;align-items:center;gap:11px;padding:11px 0;border-bottom:1px solid #f0ede4;">
+                  <div style="display:flex;align-items:center;gap:11px;padding:11px 0;border-bottom:1px solid var(--line);">
                     <span class="tray-icon" style="width:30px;height:30px;"><i data-lucide="${icon}"></i></span>
                     <span style="flex:1;font-size:12px;font-weight:500;">${label}</span>
                     <span class="skeleton" id="${id}" style="min-width:26px;height:16px;border-radius:5px;"></span>
@@ -177,7 +177,7 @@ export default {
             const r = d.data();
             const ok = String(r.statusPembayaran || "") === "Terverifikasi";
             return `
-              <a href="#/registrations/${encodeURIComponent(d.id)}" class="queue-row" style="margin:8px 14px;border-color:#f0ede4;">
+              <a href="#/registrations/${encodeURIComponent(d.id)}" class="queue-row" style="margin:8px 14px;border-color:var(--line);">
                 <span class="queue-main">
                   <span class="queue-avatar">${escapeHtml(initials(r.nama))}</span>
                   <span class="queue-copy">
