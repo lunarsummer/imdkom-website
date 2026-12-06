@@ -21,6 +21,11 @@ desktop.ini
 .env.local
 .env.production
 
+# Google service account keys
+*-firebase-adminsdk-*.json
+service-account*.json
+integrations/google-sheet/*.json
+
 # Netlify
 .netlify/
 
