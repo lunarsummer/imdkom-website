@@ -137,6 +137,9 @@
         .pay-method-option input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
         .pay-method-badge { flex: 0 0 auto; display: grid; place-items: center; width: 2.2rem; height: 1.65rem; border-radius: 0.35rem; background: #0d1014; color: #ffffff; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 0.56rem; font-weight: 700; letter-spacing: 0.02em; }
         .pay-method-option.is-selected .pay-method-badge { background: #0059ff; }
+        .pay-method-logo { flex: 0 0 auto; display: grid; place-items: center; width: 2.6rem; height: 1.75rem; border: 1px solid #e2e7ee; border-radius: 0.35rem; background: #ffffff; padding: 0.16rem 0.2rem; }
+        .pay-method-logo img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+        .pay-method-option.is-selected .pay-method-logo { border-color: #0059ff; }
         .pay-method-copy { min-width: 0; display: block; }
         .pay-method-label { display: block; font-size: 0.72rem; font-weight: 700; line-height: 1.2; color: #0d0d0d; }
         .pay-method-note { display: block; font-size: 0.58rem; line-height: 1.25; color: #6b7280; margin-top: 0.1rem; }
@@ -2059,9 +2062,13 @@
                     '<div class="pay-method-grid">' +
                     groups[group].map(function (method) {
                         const code = String(method.code || '');
+                        const logo = String(method.logo || '');
+                        const mark = logo
+                            ? '<span class="pay-method-logo"><img src="' + escapeHtml(logo) + '" alt="" loading="lazy" decoding="async" /></span>'
+                            : '<span class="pay-method-badge">' + escapeHtml(method.badge || 'DOKU') + '</span>';
                         return '<label class="pay-method-option" data-method-code="' + escapeHtml(code) + '">' +
                             '<input type="radio" name="payMethod" value="' + escapeHtml(code) + '" aria-label="' + escapeHtml(method.label) + '" />' +
-                            '<span class="pay-method-badge">' + escapeHtml(method.badge || 'DOKU') + '</span>' +
+                            mark +
                             '<span class="pay-method-copy">' +
                                 '<span class="pay-method-label">' + escapeHtml(method.label) + '</span>' +
                                 '<span class="pay-method-note">' + escapeHtml(method.note || '') + '</span>' +
@@ -2105,6 +2112,7 @@
                     label: String(method.label || ''),
                     group: String(method.group || 'Lainnya'),
                     badge: String(method.badge || 'DOKU'),
+                    logo: String(method.logo || ''),
                     note: String(method.note || '')
                 };
             });

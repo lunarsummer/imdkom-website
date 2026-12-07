@@ -5,16 +5,16 @@
 // ============================================================
 
 const METHODS = Object.freeze([
-    { code: 'QRIS', label: 'QRIS', group: 'QRIS', badge: 'QR', note: 'Semua aplikasi pembayaran' },
-    { code: 'VIRTUAL_ACCOUNT_BCA', label: 'BCA Virtual Account', group: 'Virtual Account', badge: 'BCA', note: 'Transfer via ATM / m-BCA' },
-    { code: 'VIRTUAL_ACCOUNT_BANK_MANDIRI', label: 'Mandiri Virtual Account', group: 'Virtual Account', badge: 'MDR', note: 'Transfer via Livin / ATM' },
-    { code: 'VIRTUAL_ACCOUNT_BRI', label: 'BRI Virtual Account', group: 'Virtual Account', badge: 'BRI', note: 'Transfer via BRImo / ATM' },
-    { code: 'VIRTUAL_ACCOUNT_BNI', label: 'BNI Virtual Account', group: 'Virtual Account', badge: 'BNI', note: 'Transfer via mobile banking' },
-    { code: 'VIRTUAL_ACCOUNT_BANK_PERMATA', label: 'Permata Virtual Account', group: 'Virtual Account', badge: 'PMT', note: 'Transfer via Permata Mobile' },
-    { code: 'EMONEY_OVO', label: 'OVO', group: 'E-Wallet', badge: 'OVO', note: 'Bayar dari aplikasi OVO' },
-    { code: 'EMONEY_DANA', label: 'DANA', group: 'E-Wallet', badge: 'DANA', note: 'Bayar dari aplikasi DANA' },
-    { code: 'EMONEY_SHOPEE_PAY', label: 'ShopeePay', group: 'E-Wallet', badge: 'SPay', note: 'Bayar dari aplikasi Shopee' },
-    { code: 'EMONEY_DOKU', label: 'DOKU Wallet', group: 'E-Wallet', badge: 'DOKU', note: 'Bayar dari DOKU Wallet' }
+    { code: 'QRIS', label: 'QRIS', group: 'QRIS', badge: 'QR', logo: '/assets/images/payments/qris.svg', note: 'Semua aplikasi pembayaran' },
+    { code: 'VIRTUAL_ACCOUNT_BCA', label: 'BCA Virtual Account', group: 'Virtual Account', badge: 'BCA', logo: '/assets/images/payments/bca.svg', note: 'Transfer via ATM / m-BCA' },
+    { code: 'VIRTUAL_ACCOUNT_BANK_MANDIRI', label: 'Mandiri Virtual Account', group: 'Virtual Account', badge: 'MDR', logo: '/assets/images/payments/mandiri.svg', note: 'Transfer via Livin / ATM' },
+    { code: 'VIRTUAL_ACCOUNT_BRI', label: 'BRI Virtual Account', group: 'Virtual Account', badge: 'BRI', logo: '/assets/images/payments/bri.svg', note: 'Transfer via BRImo / ATM' },
+    { code: 'VIRTUAL_ACCOUNT_BNI', label: 'BNI Virtual Account', group: 'Virtual Account', badge: 'BNI', logo: '/assets/images/payments/bni.svg', note: 'Transfer via mobile banking' },
+    { code: 'VIRTUAL_ACCOUNT_BANK_PERMATA', label: 'Permata Virtual Account', group: 'Virtual Account', badge: 'PMT', logo: '/assets/images/payments/permata.svg', note: 'Transfer via Permata Mobile' },
+    { code: 'EMONEY_OVO', label: 'OVO', group: 'E-Wallet', badge: 'OVO', logo: '/assets/images/payments/ovo.svg', note: 'Bayar dari aplikasi OVO' },
+    { code: 'EMONEY_DANA', label: 'DANA', group: 'E-Wallet', badge: 'DANA', logo: '/assets/images/payments/dana.svg', note: 'Bayar dari aplikasi DANA' },
+    { code: 'EMONEY_SHOPEE_PAY', label: 'ShopeePay', group: 'E-Wallet', badge: 'SPay', logo: '/assets/images/payments/shopeepay.svg', note: 'Bayar dari aplikasi Shopee' },
+    { code: 'EMONEY_DOKU', label: 'DOKU Wallet', group: 'E-Wallet', badge: 'DOKU', logo: '/assets/images/payments/doku.svg', note: 'Bayar dari DOKU Wallet' }
 ]);
 
 const DEFAULT_METHOD_CODES = Object.freeze([

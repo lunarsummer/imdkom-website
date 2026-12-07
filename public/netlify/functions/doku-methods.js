@@ -19,6 +19,7 @@ exports.handler = async function (event) {
         label: method.label,
         group: method.group,
         badge: method.badge,
+        logo: method.logo,
         note: method.note
     }));
 
