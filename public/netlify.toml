@@ -11,10 +11,12 @@
 # FUNCTIONS (serverless Node) — dipanggil dari register.html & tracking.html
 #   POST /.netlify/functions/doku-checkout
 #   POST /.netlify/functions/doku-checkout-resume
+#   GET  /.netlify/functions/doku-methods (daftar metode aktif)
 #   GET  /.netlify/functions/doku-status?orderId=... (invoice DOKU)
 #   POST /.netlify/functions/doku-notify  (webhook DOKU)
 #   POST /.netlify/functions/doku-reconcile (fallback verifikasi status)
 # Set env DOKU_CLIENT_ID, DOKU_SECRET_KEY, DOKU_ENV=sandbox|production
+# Opsional: DOKU_PAYMENT_METHODS=QRIS,VIRTUAL_ACCOUNT_BCA,...
 # ============================================================
 [functions]
   directory = "netlify/functions"

@@ -1,11 +1,12 @@
 // ============================================================
-// NETLIFY FUNCTION - DOKU Checkout (Pop Up)
+// NETLIFY FUNCTION - DOKU Checkout (Redirect)
 // POST /.netlify/functions/doku-checkout
-// Body: { token, programId, kodeReferral?, nama?, wa?, email?, alamat?, kelas? }
+// Body: { token, programId, method?, kodeReferral?, nama?, wa?, email?, alamat?, kelas? }
 //
 // Harga diverifikasi & dihitung di SERVER dari Firestore (public read),
 // client TIDAK menentukan nominal pembayaran.
-// Mengembalikan paymentUrl untuk loadJokulCheckout() di frontend.
+// Jika method dikirim, payment_method_types dibatasi ke channel tersebut agar
+// DOKU langsung mengarahkan user ke halaman metode yang dipilih.
 //
 // Env:  DOKU_CLIENT_ID   (Client ID dari DOKU Back Office)
 //       DOKU_SECRET_KEY  (Secret Key dari DOKU Back Office)
@@ -15,6 +16,7 @@
 // ============================================================
 
 const crypto = require('crypto');
+const { findMethod, isMethodEnabled } = require('../lib/doku-methods');
 
 const json = (statusCode, body) => ({
     statusCode,
@@ -106,6 +108,7 @@ exports.handler = async function (event) {
 
     const token = String(body.token || '').trim().toUpperCase();
     const programId = String(body.programId || '').trim();
+    const methodCode = String(body.method || '').trim().toUpperCase();
     const kodeReferral = String(body.kodeReferral || '').trim().toUpperCase();
     const nama = String(body.nama || 'Peserta').replace(/[^\p{L} .'-]/gu, '').slice(0, 50).trim() || 'Peserta';
     const wa = String(body.wa || '').slice(0, 20);
@@ -115,6 +118,14 @@ exports.handler = async function (event) {
     if (!TOKEN_RE.test(token)) return json(400, { error: 'Token tidak valid. Refresh halaman.' });
     if (!PROGRAM_ID_RE.test(programId)) return json(400, { error: 'Program ID tidak valid.' });
     if (kodeReferral && !REFERRAL_RE.test(kodeReferral)) return json(400, { error: 'Kode referral tidak valid.' });
+
+    const selectedMethod = methodCode ? findMethod(methodCode) : null;
+    if (methodCode && (!selectedMethod || !isMethodEnabled(methodCode))) {
+        return json(400, {
+            error: 'Metode pembayaran tidak tersedia. Pilih metode lain.',
+            code: 'PAYMENT_METHOD_NOT_AVAILABLE'
+        });
+    }
     if (!CLIENT_ID || !SECRET_KEY) {
         const present = Object.keys(process.env).filter(k => k.indexOf('DOKU') === 0).sort();
         console.error('doku-checkout env cek. Variabel DOKU terbaca:', present.join(', ') || '(tidak ada)', '| CLIENT_ID set:', !!CLIENT_ID, '| SECRET_KEY set:', !!SECRET_KEY);
@@ -217,20 +228,22 @@ exports.handler = async function (event) {
     const target = '/checkout/v1/payment';
 
     const phone = normalizePhone(wa);
+    const returnUrl = SITE_URL + '/payment-success?token=' + encodeURIComponent(token);
     const payload = {
         order: {
             amount: grossAmount,
             invoice_number: orderId,
             currency: 'IDR',
-            callback_url: SITE_URL + '/tracking',
-            callback_url_result: SITE_URL + '/payment-success?token=' + encodeURIComponent(token),
-            auto_redirect: false
+            callback_url: returnUrl,
+            callback_url_result: returnUrl,
+            auto_redirect: true
         },
         payment: { payment_due_date: 60 },
         customer: {
             name: nama
         }
     };
+    if (selectedMethod) payload.payment.payment_method_types = [selectedMethod.code];
     if (email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) payload.customer.email = email;
     if (phone && phone.length >= 9) payload.customer.phone = phone;
 
@@ -273,6 +286,8 @@ exports.handler = async function (event) {
         orderId,
         paymentUrl,
         checkoutJsUrl: CHECKOUT_JS,
+        method: selectedMethod ? selectedMethod.code : '',
+        methodLabel: selectedMethod ? selectedMethod.label : '',
         grossAmount: String(grossAmount),
         potonganReferral: potongan,
         kelas,

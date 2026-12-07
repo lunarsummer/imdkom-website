@@ -4,7 +4,7 @@
 // Body: { token, wa4 }
 //
 // Dipakai oleh halaman /tracking saat pendaftaran masih berstatus
-// "Menunggu" (user menutup pop-up DOKU / refresh sebelum bayar).
+// "Menunggu" (user kembali / refresh sebelum menyelesaikan pembayaran).
 //
 // Verifikasi: token + 4 digit terakhir WhatsApp (wa4) — sama seperti
 // login di halaman tracking. Harga TIDAK dihitung ulang: pendaftaran
@@ -129,14 +129,15 @@ exports.handler = async function (event) {
     const timestamp = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
     const target = '/checkout/v1/payment';
 
+    const returnUrl = SITE_URL + '/payment-success?token=' + encodeURIComponent(token);
     const payload = {
         order: {
             amount: grossAmount,
             invoice_number: orderId,
             currency: 'IDR',
-            callback_url: SITE_URL + '/tracking',
-            callback_url_result: SITE_URL + '/payment-success?token=' + encodeURIComponent(token),
-            auto_redirect: false
+            callback_url: returnUrl,
+            callback_url_result: returnUrl,
+            auto_redirect: true
         },
         payment: { payment_due_date: 60 },
         customer: { name: namaPeserta }
