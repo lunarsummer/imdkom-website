@@ -135,9 +135,9 @@ exports.handler = async function (event) {
             amount: grossAmount,
             invoice_number: orderId,
             currency: 'IDR',
-            callback_url: returnUrl,
+            callback_url: SITE_URL + '/tracking',
             callback_url_result: returnUrl,
-            auto_redirect: true
+            auto_redirect: false
         },
         payment: { payment_due_date: 60 },
         customer: { name: namaPeserta }

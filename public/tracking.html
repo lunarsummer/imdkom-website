@@ -371,6 +371,9 @@
         const payNote = document.getElementById('trackPayNote');
         let lastTracked = null;
         let lastWa4 = '';
+        let lastResumeOrderId = '';
+        let settlementPoll = null;
+        let jokulJsPromise = null;
         let resumeBusy = false;
         const WA_ADMIN = '6285601913435';
 
@@ -410,6 +413,118 @@
             if (typeof lucide !== 'undefined') lucide.createIcons();
         };
 
+        const loadJokulJsTrack = function (jsUrl) {
+            if (typeof window.loadJokulCheckout === 'function') return Promise.resolve();
+            if (jokulJsPromise) return jokulJsPromise;
+            const src = jsUrl || 'https://jokul.doku.com/jokul-checkout-js/v1/jokul-checkout-1.0.0.js';
+            jokulJsPromise = new Promise(function (resolve, reject) {
+                const s = document.createElement('script');
+                s.src = src;
+                s.onload = function () {
+                    if (typeof window.loadJokulCheckout === 'function') {
+                        resolve();
+                    } else {
+                        jokulJsPromise = null;
+                        reject(new Error('Gagal memuat DOKU Checkout. Muat ulang halaman lalu coba lagi.'));
+                    }
+                };
+                s.onerror = function () {
+                    jokulJsPromise = null;
+                    reject(new Error('Gagal memuat DOKU Checkout. Muat ulang halaman lalu coba lagi.'));
+                };
+                document.head.appendChild(s);
+            });
+            return jokulJsPromise;
+        };
+
+        // Tunggu webhook menandai lunas di Firestore.
+        // Fallback: cek langsung ke DOKU tiap 2 siklus (jaga-jaga webhook lambat/belum diset).
+        const reconcilePayment = async function (orderId, token, wa4) {
+            if (!orderId || !token || !/^\d{4}$/.test(String(wa4 || ''))) return null;
+            try {
+                const res = await fetch('/.netlify/functions/doku-reconcile', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ orderId: orderId, token: token, wa4: wa4 })
+                });
+                const data = await res.json().catch(function () { return {}; });
+                if (res.ok && data && data.paid) return data;
+                return null;
+            } catch (e) { return null; }
+        };
+
+        const waitForSettlement = function (token) {
+            if (settlementPoll) clearInterval(settlementPoll);
+            let tries = 0;
+            let reconcileTries = 0;
+            setPayNote('Menunggu pembayaran DOKU... status diperbarui otomatis. Jangan tutup halaman ini.', false);
+            settlementPoll = setInterval(async function () {
+                tries++;
+                try {
+                    const fresh = await getDoc(doc(db, 'tracking', token));
+                    if (fresh.exists() && fresh.data().statusPembayaran === 'Terverifikasi') {
+                        clearInterval(settlementPoll); settlementPoll = null;
+                        lastTracked = Object.assign({ token: token }, fresh.data());
+                        setPayNote('', false);
+                        renderTracking(lastTracked);
+                        return;
+                    }
+                } catch (e) { /* abaikan, coba lagi */ }
+                if (lastResumeOrderId && tries % 2 === 0) {
+                    try {
+                        const res = await fetch('/.netlify/functions/doku-status?orderId=' + encodeURIComponent(lastResumeOrderId));
+                        const data = await res.json();
+                        if (data && data.paid) {
+                            reconcileTries++;
+                            const rec = await reconcilePayment(lastResumeOrderId, token, lastWa4);
+                            if (rec) {
+                                reconcileTries = 0;
+                                try {
+                                    const synced = await getDoc(doc(db, 'tracking', token));
+                                    if (synced.exists()) {
+                                        clearInterval(settlementPoll); settlementPoll = null;
+                                        lastTracked = Object.assign({ token: token }, synced.data());
+                                        setPayNote('', false);
+                                        renderTracking(lastTracked);
+                                        return;
+                                    }
+                                } catch (e) { /* abaikan, pakai data DOKU */ }
+                                clearInterval(settlementPoll); settlementPoll = null;
+                                lastTracked = Object.assign({}, lastTracked, {
+                                    statusPembayaran: 'Terverifikasi',
+                                    transactionId: rec.transactionId || data.transactionId || '',
+                                    settlementTime: rec.settlementTime || data.settlementTime || data.transactionTime || '',
+                                    paymentType: rec.paymentType || data.paymentType || lastTracked.paymentType || ''
+                                });
+                                setPayNote('', false);
+                                renderTracking(lastTracked);
+                                return;
+                            }
+                            if (reconcileTries < 3) {
+                                setPayNote('Pembayaran terdeteksi. Menyinkronkan status ke server...', false);
+                                return;
+                            }
+                            reconcileTries = 0;
+                            clearInterval(settlementPoll); settlementPoll = null;
+                            lastTracked = Object.assign({}, lastTracked, {
+                                statusPembayaran: 'Terverifikasi',
+                                transactionId: data.transactionId || '',
+                                settlementTime: data.settlementTime || data.transactionTime || '',
+                                paymentType: data.paymentType || lastTracked.paymentType || ''
+                            });
+                            setPayNote('Pembayaran lunas. Sinkronisasi server tertunda - admin akan memverifikasi otomatis.', false);
+                            renderTracking(lastTracked);
+                            return;
+                        }
+                    } catch (e) { /* abaikan */ }
+                }
+                if (tries >= 24) {
+                    clearInterval(settlementPoll); settlementPoll = null;
+                    setPayNote('Belum terdeteksi otomatis. Klik Refresh di atas beberapa saat lagi - pembayaran tetap terverifikasi di server.', false);
+                }
+            }, 5000);
+        };
+
 
         const resumePayment = async function () {
             if (resumeBusy || !lastTracked || !lastWa4) return;
@@ -417,7 +532,7 @@
             const token = lastTracked.token;
             const wa4 = lastWa4;
             if (payContinueBtn) payContinueBtn.disabled = true;
-            payBtnLabel('Mengarahkan ke DOKU...');
+            payBtnLabel('Membuka pembayaran DOKU...');
             setPayNote('', false);
             try {
                 const res = await fetch('/.netlify/functions/doku-checkout-resume', {
@@ -441,7 +556,13 @@
                     }
                     return;
                 }
-                window.location.assign(data.paymentUrl);
+                await loadJokulJsTrack(data.checkoutJsUrl);
+                if (typeof window.loadJokulCheckout !== 'function') {
+                    throw new Error('DOKU Checkout gagal dimuat. Muat ulang halaman lalu coba lagi.');
+                }
+                lastResumeOrderId = data.orderId || '';
+                window.loadJokulCheckout(data.paymentUrl);
+                waitForSettlement(token);
             } catch (err) {
                 setPayNote(String((err && err.message) || err), true);
             } finally {

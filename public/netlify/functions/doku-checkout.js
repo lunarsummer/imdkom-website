@@ -1,12 +1,12 @@
 // ============================================================
-// NETLIFY FUNCTION - DOKU Checkout (Redirect)
+// NETLIFY FUNCTION - DOKU Checkout (Modal Overlay)
 // POST /.netlify/functions/doku-checkout
 // Body: { token, programId, method?, kodeReferral?, nama?, wa?, email?, alamat?, kelas? }
 //
 // Harga diverifikasi & dihitung di SERVER dari Firestore (public read),
 // client TIDAK menentukan nominal pembayaran.
 // Jika method dikirim, payment_method_types dibatasi ke channel tersebut agar
-// DOKU langsung mengarahkan user ke halaman metode yang dipilih.
+// DOKU langsung membuka metode yang dipilih di modal Checkout.
 //
 // Env:  DOKU_CLIENT_ID   (Client ID dari DOKU Back Office)
 //       DOKU_SECRET_KEY  (Secret Key dari DOKU Back Office)
@@ -234,9 +234,9 @@ exports.handler = async function (event) {
             amount: grossAmount,
             invoice_number: orderId,
             currency: 'IDR',
-            callback_url: returnUrl,
+            callback_url: SITE_URL + '/tracking',
             callback_url_result: returnUrl,
-            auto_redirect: true
+            auto_redirect: false
         },
         payment: { payment_due_date: 60 },
         customer: {

@@ -617,7 +617,7 @@
             <div class="pay-loading-card">
                 <div class="pay-loading-spinner" aria-hidden="true"></div>
                 <p class="pay-loading-title">Tunggu sebentar</p>
-                <p class="pay-loading-text">Sedang menyiapkan pembayaran. Anda akan diarahkan ke halaman DOKU.</p>
+                <p class="pay-loading-text">Sedang menyiapkan pembayaran. Panel DOKU akan terbuka otomatis.</p>
                 <p class="pay-loading-hint">Jangan tutup halaman ini</p>
             </div>
         </div>
@@ -635,7 +635,7 @@
                 <div class="pay-await-spinner" aria-hidden="true"></div>
                 <div class="pay-await-body">
                     <p class="pay-await-title">Menunggu pembayaran</p>
-                    <p class="pay-await-text">Anda akan diarahkan ke halaman pembayaran DOKU. Jika kembali tanpa membayar, klik tombol di bawah untuk melanjutkan.</p>
+                    <p class="pay-await-text">Panel pembayaran DOKU akan terbuka otomatis. Jika tertutup tanpa membayar, klik tombol di bawah untuk melanjutkan.</p>
                     <button type="button" id="payNowRetryBtn" class="pay-btn-primary" style="margin-top:0.6rem"><span>Konfirmasi &amp; Bayar</span></button>
                     <button type="button" id="payCheckStatusBtn" class="pay-btn-primary hidden" style="margin-top:0.5rem;background:#0d0d0d;"><span>Periksa Status Pembayaran</span></button>
                     <p id="payNowNote" class="pay-await-note hidden"></p>
@@ -817,7 +817,7 @@
 
         // ============================================================
         // RESUME: pendaftaran yang belum dibayar disimpan di localStorage
-        // supaya user bisa lanjut bayar setelah menutup pop-up / refresh.
+        // supaya user bisa lanjut bayar setelah menutup modal / refresh.
         // Dihapus otomatis saat pembayaran lunas atau umur > 24 jam.
         // ============================================================
         const PENDING_KEY = 'imdkom_pending_payment';
@@ -1952,6 +1952,32 @@
         const payNowNote = document.getElementById('payNowNote');
         let dokuSession = null;
         let dokuSessionSource = null; // 'fresh' | 'resume' — sesi resume bisa kedaluwarsa & harus bisa disegarkan
+        let jokulJsPromise = null;
+
+        // DOKU Checkout dimuat lazy dan dibuka sebagai modal overlay di halaman ini.
+        function loadJokulJs(jsUrl) {
+            if (typeof window.loadJokulCheckout === 'function') return Promise.resolve();
+            if (jokulJsPromise) return jokulJsPromise;
+            const src = jsUrl || 'https://jokul.doku.com/jokul-checkout-js/v1/jokul-checkout-1.0.0.js';
+            jokulJsPromise = new Promise(function (resolve, reject) {
+                const s = document.createElement('script');
+                s.src = src;
+                s.onload = function () {
+                    if (typeof window.loadJokulCheckout === 'function') {
+                        resolve();
+                    } else {
+                        jokulJsPromise = null;
+                        reject(new Error('Gagal memuat DOKU Checkout. Muat ulang halaman lalu coba lagi.'));
+                    }
+                };
+                s.onerror = function () {
+                    jokulJsPromise = null;
+                    reject(new Error('Gagal memuat DOKU Checkout. Muat ulang halaman lalu coba lagi.'));
+                };
+                document.head.appendChild(s);
+            });
+            return jokulJsPromise;
+        }
 
         // Buang cache sesi DOKU resume agar klik berikutnya membuat sesi baru (referral dire-validasi server)
         const invalidateDokuSession = function () {
@@ -1989,11 +2015,11 @@
             if (payMethodNote) {
                 payMethodNote.classList.remove('is-error');
                 if (!selectedPayMethod) {
-                    payMethodNote.textContent = 'Pilih salah satu metode untuk melanjutkan ke halaman pembayaran DOKU.';
+                    payMethodNote.textContent = 'Pilih salah satu metode untuk melanjutkan ke pembayaran DOKU.';
                 } else if (!String(selectedPayMethod.code || '')) {
-                    payMethodNote.textContent = 'Anda akan memilih metode pembayaran di halaman DOKU.';
+                    payMethodNote.textContent = 'Anda akan memilih metode pembayaran di panel DOKU.';
                 } else {
-                    payMethodNote.textContent = 'Metode ' + selectedPayMethod.label + ' dipilih. Anda akan diarahkan ke halaman DOKU untuk menyelesaikan pembayaran.';
+                    payMethodNote.textContent = 'Metode ' + selectedPayMethod.label + ' dipilih. Panel DOKU akan terbuka untuk menyelesaikan pembayaran.';
                 }
             }
         };
@@ -2083,7 +2109,7 @@
                 };
             });
             if (!payMethods.length) {
-                payMethods = [{ code: '', label: 'Semua metode DOKU', group: 'Lainnya', badge: 'DOKU', note: 'Pilih metode di halaman DOKU' }];
+                payMethods = [{ code: '', label: 'Semua metode DOKU', group: 'Lainnya', badge: 'DOKU', note: 'Pilih metode di panel DOKU' }];
             }
             payMethodsReady = true;
             renderPayMethods();
@@ -2163,19 +2189,24 @@
             return { ok: true, data: dokuSession, grossAmount: data.grossAmount, potonganReferral: data.potonganReferral, kodeReferral: kodeReferralDoku };
         };
 
-        // Redirect langsung ke halaman DOKU yang sudah difilter ke metode pilihan.
-        // Status lunas tetap dideteksi lewat webhook Firestore + rekonsiliasi DOKU.
-        const launchDoku = function () {
+        // Buka DOKU Checkout sebagai modal overlay tanpa meninggalkan halaman.
+        // Status lunas dideteksi lewat webhook Firestore + rekonsiliasi DOKU.
+        const launchDoku = async function () {
             if (!dokuSession || !dokuSession.paymentUrl) {
                 throw new Error('Sesi pembayaran DOKU tidak tersedia. Muat ulang halaman lalu coba lagi.');
             }
+            await loadJokulJs(dokuSession.checkoutJsUrl || 'https://jokul.doku.com/jokul-checkout-js/v1/jokul-checkout-1.0.0.js');
+            if (typeof window.loadJokulCheckout !== 'function') {
+                throw new Error('DOKU Checkout gagal dimuat. Muat ulang halaman lalu coba lagi.');
+            }
             hideLoadingOverlay();
-            setBothPayButtons(true, 'Mengarahkan ke DOKU...');
+            setBothPayButtons(false, 'Konfirmasi & Bayar');
             if (payNowNote) {
-                payNowNote.textContent = 'Anda akan diarahkan ke halaman DOKU. Status diverifikasi otomatis.';
+                payNowNote.textContent = 'Selesaikan pembayaran di jendela DOKU. Status diverifikasi otomatis.';
                 payNowNote.classList.remove('hidden');
             }
-            window.location.assign(dokuSession.paymentUrl);
+            startSettlementWatch();
+            window.loadJokulCheckout(dokuSession.paymentUrl);
         };
 
         // Resume / ulang pembayaran untuk pendaftaran yang sudah ada:
@@ -2228,16 +2259,16 @@
             }
             showLoadingOverlay();
 
-            // Sudah terdaftar (atau resume): langsung lanjut ke halaman DOKU.
+            // Sudah terdaftar (atau resume): langsung buka modal DOKU.
             if (registrationDone) {
                 btn.disabled = true;
-                btn.innerHTML = '<span>Mengarahkan ke DOKU...</span>';
+                btn.innerHTML = '<span>Membuka pembayaran DOKU...</span>';
                 await openDoku();
                 return;
             }
 
             // Minta sesi DOKU DULU (validasi referral di server), simpan pendaftaran
-            // HANYA jika sesi valid, baru arahkan ke halaman pembayaran DOKU.
+            // HANYA jika sesi valid, baru buka modal pembayaran DOKU.
             btn.disabled = true;
             btn.innerHTML = '<span>Menyiapkan pembayaran...</span>';
             const r = await requestDokuCheckout();
@@ -2266,7 +2297,7 @@
                 return;
             }
             btn.disabled = true;
-            btn.innerHTML = '<span>Mengarahkan ke DOKU...</span>';
+            btn.innerHTML = '<span>Membuka pembayaran DOKU...</span>';
             try {
                 await launchDoku();
             } catch (err) {
