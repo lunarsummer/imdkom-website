@@ -7,7 +7,7 @@ import {
 } from "./firebase.js";
 
 export const DOMAIN_CONFIG = {
-  public: "https://imdkomputer.id",
+  public: "https://imdkomyogyakarta.netlify.app",
   admin: "https://admin.imdkomputer.id",
   tentor: "https://tentor.imdkomputer.id",
 };

@@ -345,7 +345,7 @@
             dokuMethodRows.innerHTML = '<p class="text-sm text-gray-500">Memuat metode...</p>';
             dokuMethodsMessage.innerHTML = '';
             try {
-                const res = await fetch('https://imdkomputer.id/.netlify/functions/doku-methods?all=1', {
+                const res = await fetch('https://imdkomyogyakarta.netlify.app/.netlify/functions/doku-methods?all=1', {
                     headers: { Accept: 'application/json' }
                 });
                 const data = await res.json().catch(function() { return {}; });
@@ -387,7 +387,7 @@
                 const options = groups[group].map(function(method) {
                     const logoUrl = /^https?:\/\//i.test(method.logo)
                         ? method.logo
-                        : 'https://imdkomputer.id' + method.logo;
+                        : 'https://imdkomyogyakarta.netlify.app' + method.logo;
                     const mark = method.logo
                         ? '<img src="' + escapeAttr(logoUrl) + '" alt="" class="w-9 h-9 object-contain rounded-lg border border-gray-200 bg-white p-1 shrink-0" />'
                         : '<span class="w-9 h-9 rounded-lg border border-gray-200 bg-white flex items-center justify-center text-[10px] font-bold text-gray-600 shrink-0">' + escapeAttr(method.badge) + '</span>';
