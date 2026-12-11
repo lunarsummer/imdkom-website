@@ -4,6 +4,7 @@ import { escapeAttr, escapeHtml } from "../lib/format.js";
 import { refreshIcons } from "../components/icons.js";
 import { toast, setBusy } from "../components/ui.js";
 import { openCloudinaryUpload, optimizeCloudinaryUrl } from "../lib/cloudinary.js";
+import { DOMAIN_CONFIG } from "../lib/auth.js";
 
 let rekeningSeq = 0;
 
@@ -50,7 +51,7 @@ export default {
           <div>
             <p class="eyebrow">Kursus</p>
             <h1>Metode Pembayaran</h1>
-            <p>Atur QRIS statis dan rekening transfer yang tampil di halaman pendaftaran.</p>
+            <p>Atur QRIS statis, rekening transfer, dan channel DOKU yang tampil di halaman pendaftaran.</p>
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="reloadBtn"><i data-lucide="refresh-cw"></i> Muat Ulang</button>
@@ -121,6 +122,24 @@ export default {
         <section class="panel" style="margin-top:12px;">
           <div class="panel-head">
             <div>
+              <h2>Metode Pembayaran DOKU</h2>
+              <p>Aktifkan channel yang tampil di halaman pendaftaran. Minimal satu metode harus aktif.</p>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div id="dokuMethodRows" style="display:flex;flex-direction:column;gap:10px;">
+              <p class="list-meta">Memuat metode...</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px;margin-top:16px;flex-wrap:wrap;">
+              <button class="btn btn-primary" id="saveDokuMethodsBtn" disabled><i data-lucide="save"></i> Simpan Metode DOKU</button>
+              <span class="list-meta">Perubahan langsung dipakai halaman pendaftaran.</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" style="margin-top:12px;">
+          <div class="panel-head">
+            <div>
               <h2>Rekening Transfer</h2>
               <p>Tambah, ubah, atau nonaktifkan rekening yang tampil di halaman pendaftaran.</p>
             </div>
@@ -162,8 +181,12 @@ export default {
     const qrEnabled = document.getElementById("qrEnabled");
     const qrStatusStamp = document.getElementById("qrStatusStamp");
     const rekeningRows = document.getElementById("rekeningRows");
+    const dokuMethodRows = document.getElementById("dokuMethodRows");
+    const saveDokuMethodsBtn = document.getElementById("saveDokuMethodsBtn");
 
     let qrUrl = "";
+    let dokuMethodOptions = [];
+    let dokuMethodsReady = false;
 
     function renderQr(url) {
       qrUrl = url || "";
@@ -196,6 +219,90 @@ export default {
           active: row.querySelector(".rek-active").checked,
         }))
         .filter((r) => r.bank || r.nama || r.nomor);
+    }
+
+    function renderDokuMethods() {
+      const groups = {};
+      dokuMethodOptions.forEach((method) => {
+        if (!groups[method.group]) groups[method.group] = [];
+        groups[method.group].push(method);
+      });
+      dokuMethodRows.innerHTML = Object.keys(groups)
+        .map((group) => {
+          const options = groups[group]
+            .map((method) => {
+              const logoUrl = /^https?:\/\//i.test(method.logo)
+                ? method.logo
+                : DOMAIN_CONFIG.public + method.logo;
+              const mark = method.logo
+                ? `<img src="${escapeAttr(logoUrl)}" alt="" style="width:36px;height:36px;object-fit:contain;border:1px solid var(--line);border-radius:7px;background:var(--surface);padding:4px;flex-shrink:0;" />`
+                : `<span style="width:36px;height:36px;border:1px solid var(--line);border-radius:7px;background:var(--surface);display:grid;place-items:center;font-size:9px;font-weight:700;color:var(--muted);flex-shrink:0;">${escapeHtml(
+                    method.badge
+                  )}</span>`;
+              return `<label class="checkline" style="display:flex;align-items:flex-start;gap:10px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--surface);">
+                <input class="doku-method-toggle" type="checkbox" data-code="${escapeAttr(
+                  method.code
+                )}"${method.enabled ? " checked" : ""} style="margin-top:3px;" />
+                ${mark}
+                <span style="min-width:0;">
+                  <span style="display:block;font-size:12px;font-weight:600;">${escapeHtml(
+                    method.label
+                  )}</span>
+                  <span class="list-meta" style="display:block;">${escapeHtml(
+                    method.note
+                  )}</span>
+                </span>
+              </label>`;
+            })
+            .join("");
+          return `<div style="border:1px solid var(--line);border-radius:10px;padding:12px;">
+            <p style="margin:0 0 8px;font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);">${escapeHtml(
+              group
+            )}</p>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;">${options}</div>
+          </div>`;
+        })
+        .join("");
+      refreshIcons();
+    }
+
+    async function loadDokuMethods() {
+      dokuMethodsReady = false;
+      dokuMethodOptions = [];
+      saveDokuMethodsBtn.disabled = true;
+      dokuMethodRows.innerHTML = '<p class="list-meta">Memuat metode...</p>';
+      try {
+        const res = await fetch(`${DOMAIN_CONFIG.public}/.netlify/functions/doku-methods?all=1`, {
+          headers: { Accept: "application/json" },
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !Array.isArray(data.methods)) {
+          throw new Error(data.error || "Metode DOKU belum dapat dimuat.");
+        }
+        dokuMethodOptions = data.methods
+          .filter((method) => method && method.code && method.label)
+          .map((method) => ({
+            code: String(method.code || ""),
+            label: String(method.label || ""),
+            group: String(method.group || "Lainnya"),
+            badge: String(method.badge || "DOKU"),
+            logo: String(method.logo || ""),
+            note: String(method.note || ""),
+            enabled: method.enabled !== false,
+          }));
+        if (!dokuMethodOptions.length) {
+          throw new Error("Belum ada metode DOKU yang tersedia.");
+        }
+        renderDokuMethods();
+        dokuMethodsReady = true;
+        saveDokuMethodsBtn.disabled = false;
+      } catch (error) {
+        console.warn("Metode DOKU belum dapat dimuat:", error);
+        dokuMethodRows.innerHTML = `<p class="list-meta" style="color:var(--danger);">Metode DOKU belum dapat dimuat: ${escapeHtml(
+          error.message
+        )}</p>`;
+        refreshIcons();
+      }
     }
 
     const referralRows = document.getElementById("referralRows");
@@ -430,16 +537,54 @@ export default {
       }
     });
 
+    saveDokuMethodsBtn.addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      if (!dokuMethodsReady) {
+        toast("Metode DOKU belum selesai dimuat.", "err");
+        return;
+      }
+      const codes = Array.from(
+        dokuMethodRows.querySelectorAll(".doku-method-toggle:checked")
+      )
+        .map((input) => String(input.dataset.code || ""))
+        .filter(Boolean);
+      if (!codes.length) {
+        toast("Aktifkan minimal satu metode pembayaran DOKU.", "err");
+        return;
+      }
+      setBusy(btn, true);
+      try {
+        await setDoc(
+          doc(db, "settings", "paymentInfo"),
+          { dokuEnabledMethods: codes, updatedAt: nowISO() },
+          { merge: true }
+        );
+        dokuMethodOptions.forEach((method) => {
+          method.enabled = codes.includes(method.code);
+        });
+        toast(`${codes.length} metode DOKU aktif dan berhasil disimpan.`);
+      } catch (error) {
+        console.error(error);
+        toast("Gagal menyimpan metode DOKU: " + error.message, "err");
+      } finally {
+        setBusy(btn, false);
+      }
+    });
+
     document.getElementById("saveBtn").addEventListener("click", async (e) => {
       const btn = e.currentTarget;
       setBusy(btn, true);
       try {
-        await setDoc(doc(db, "settings", "paymentInfo"), {
-          qrisImage: qrUrl || "",
-          rekening: readRekening(),
-          qrisEnabled: qrEnabled.checked,
-          updatedAt: new Date().toISOString(),
-        });
+        await setDoc(
+          doc(db, "settings", "paymentInfo"),
+          {
+            qrisImage: qrUrl || "",
+            rekening: readRekening(),
+            qrisEnabled: qrEnabled.checked,
+            updatedAt: new Date().toISOString(),
+          },
+          { merge: true }
+        );
         toast("Metode pembayaran berhasil disimpan.");
         renderQr(qrUrl);
       } catch (error) {
@@ -452,6 +597,7 @@ export default {
 
     document.getElementById("reloadBtn").addEventListener("click", () => {
       load();
+      loadDokuMethods();
       loadReferrals();
     });
 
@@ -533,6 +679,7 @@ export default {
     });
 
     await load();
+    loadDokuMethods();
     await loadReferrals();
     refreshIcons();
   },

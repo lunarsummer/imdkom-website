@@ -181,6 +181,22 @@
         </div>
 
         <div class="admin-card p-6">
+            <div class="pb-6 mb-6 border-b border-gray-200">
+                <h3 class="font-bold text-gray-800 mb-2">Metode Pembayaran DOKU</h3>
+                <p class="text-sm text-gray-500 mb-3">Aktifkan channel yang tampil di halaman pendaftaran. Minimal satu metode harus aktif.</p>
+                <div id="dokuMethodRows" class="space-y-3">
+                    <p class="text-sm text-gray-500">Memuat metode...</p>
+                </div>
+                <div class="mt-4 flex flex-wrap items-center gap-3">
+                    <button id="saveDokuMethodsBtn" type="button" class="btn-primary" disabled>
+                        <i data-lucide="save" class="w-4 h-4"></i>
+                        Simpan Metode DOKU
+                    </button>
+                    <span class="text-xs text-gray-500">Perubahan langsung dipakai halaman pendaftaran.</span>
+                </div>
+                <div id="dokuMethodsMessage" class="text-sm mt-2"></div>
+            </div>
+
             <h3 class="font-bold text-gray-800 mb-2">QRIS Statis</h3>
             <p class="text-sm text-gray-500 mb-3">Upload gambar QRIS statis yang akan ditampilkan di halaman pendaftaran. Nonaktifkan atau hapus jika ingin hanya memakai QR dinamis.</p>
             <div class="flex flex-col sm:flex-row sm:items-center gap-4 mb-3">
@@ -299,7 +315,12 @@
         const paymentQrDeleteBtn = document.getElementById('paymentQrDeleteBtn');
         const rekeningRows = document.getElementById('rekeningRows');
         const paymentMessage = document.getElementById('paymentMessage');
+        const dokuMethodRows = document.getElementById('dokuMethodRows');
+        const dokuMethodsMessage = document.getElementById('dokuMethodsMessage');
+        const saveDokuMethodsBtn = document.getElementById('saveDokuMethodsBtn');
         let rekeningCounter = 0;
+        let dokuMethodOptions = [];
+        let dokuMethodsReady = false;
 
         window.loadPaymentSettings = async function() {
             try {
@@ -314,7 +335,78 @@
                 paymentQrEnabled.checked = true;
                 renderRekening([]);
             }
+            await loadDokuMethods();
         };
+
+        async function loadDokuMethods() {
+            dokuMethodsReady = false;
+            dokuMethodOptions = [];
+            saveDokuMethodsBtn.disabled = true;
+            dokuMethodRows.innerHTML = '<p class="text-sm text-gray-500">Memuat metode...</p>';
+            dokuMethodsMessage.innerHTML = '';
+            try {
+                const res = await fetch('https://imdkomputer.id/.netlify/functions/doku-methods?all=1', {
+                    headers: { Accept: 'application/json' }
+                });
+                const data = await res.json().catch(function() { return {}; });
+                if (!res.ok || !Array.isArray(data.methods)) {
+                    throw new Error((data && data.error) || 'Gagal memuat metode DOKU.');
+                }
+                dokuMethodOptions = data.methods.filter(function(method) {
+                    return method && method.code && method.label;
+                }).map(function(method) {
+                    return {
+                        code: String(method.code || ''),
+                        label: String(method.label || ''),
+                        group: String(method.group || 'Lainnya'),
+                        badge: String(method.badge || 'DOKU'),
+                        logo: String(method.logo || ''),
+                        note: String(method.note || ''),
+                        enabled: method.enabled !== false
+                    };
+                });
+                if (!dokuMethodOptions.length) {
+                    throw new Error('Belum ada metode DOKU yang tersedia.');
+                }
+                renderDokuMethods();
+                dokuMethodsReady = true;
+                saveDokuMethodsBtn.disabled = false;
+            } catch (error) {
+                console.error('Error loading DOKU methods:', error);
+                dokuMethodRows.innerHTML = '<p class="text-sm text-red-600">Gagal memuat metode DOKU: ' + escapeAttr(error.message) + '</p>';
+            }
+        }
+
+        function renderDokuMethods() {
+            const groups = {};
+            dokuMethodOptions.forEach(function(method) {
+                if (!groups[method.group]) groups[method.group] = [];
+                groups[method.group].push(method);
+            });
+            dokuMethodRows.innerHTML = Object.keys(groups).map(function(group) {
+                const options = groups[group].map(function(method) {
+                    const logoUrl = /^https?:\/\//i.test(method.logo)
+                        ? method.logo
+                        : 'https://imdkomputer.id' + method.logo;
+                    const mark = method.logo
+                        ? '<img src="' + escapeAttr(logoUrl) + '" alt="" class="w-9 h-9 object-contain rounded-lg border border-gray-200 bg-white p-1 shrink-0" />'
+                        : '<span class="w-9 h-9 rounded-lg border border-gray-200 bg-white flex items-center justify-center text-[10px] font-bold text-gray-600 shrink-0">' + escapeAttr(method.badge) + '</span>';
+                    return '<label class="flex items-start gap-3 border border-gray-200 rounded-xl p-3 cursor-pointer hover:bg-gray-50">' +
+                        '<input type="checkbox" class="doku-method-toggle accent-[#0059ff] w-4 h-4 mt-1" data-code="' + escapeAttr(method.code) + '"' + (method.enabled ? ' checked' : '') + ' />' +
+                        mark +
+                        '<span class="min-w-0">' +
+                            '<span class="block text-sm font-semibold text-gray-800">' + escapeAttr(method.label) + '</span>' +
+                            '<span class="block text-xs text-gray-500">' + escapeAttr(method.note) + '</span>' +
+                        '</span>' +
+                    '</label>';
+                }).join('');
+                return '<div class="border border-gray-200 rounded-xl p-3">' +
+                    '<p class="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">' + escapeAttr(group) + '</p>' +
+                    '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' + options + '</div>' +
+                '</div>';
+            }).join('');
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
 
         function renderQr(url) {
             paymentQrUrl.value = url || '';
@@ -457,6 +549,37 @@
             }
         });
 
+        saveDokuMethodsBtn.addEventListener('click', async function() {
+            dokuMethodsMessage.innerHTML = '';
+            if (!dokuMethodsReady) {
+                dokuMethodsMessage.innerHTML = '<p class="text-red-600">Metode DOKU belum selesai dimuat.</p>';
+                return;
+            }
+            const codes = Array.from(dokuMethodRows.querySelectorAll('.doku-method-toggle:checked')).map(function(input) {
+                return String(input.dataset.code || '');
+            }).filter(Boolean);
+            if (!codes.length) {
+                dokuMethodsMessage.innerHTML = '<p class="text-red-600">Aktifkan minimal satu metode pembayaran DOKU.</p>';
+                return;
+            }
+            saveDokuMethodsBtn.disabled = true;
+            try {
+                await setDoc(doc(db, 'settings', 'paymentInfo'), {
+                    dokuEnabledMethods: codes,
+                    updatedAt: new Date().toISOString()
+                }, { merge: true });
+                dokuMethodOptions.forEach(function(method) {
+                    method.enabled = codes.indexOf(method.code) !== -1;
+                });
+                dokuMethodsMessage.innerHTML = '<p class="text-green-600 font-medium">' + codes.length + ' metode DOKU aktif dan berhasil disimpan.</p>';
+            } catch (error) {
+                console.error('Error saving DOKU methods:', error);
+                dokuMethodsMessage.innerHTML = '<p class="text-red-600">Gagal menyimpan metode DOKU: ' + error.message + '</p>';
+            } finally {
+                saveDokuMethodsBtn.disabled = false;
+            }
+        });
+
         document.getElementById('savePaymentBtn').addEventListener('click', async function() {
             paymentMessage.innerHTML = '';
             try {
@@ -465,7 +588,7 @@
                     rekening: readRekening(),
                     qrisEnabled: paymentQrEnabled.checked,
                     updatedAt: new Date().toISOString()
-                });
+                }, { merge: true });
                 paymentMessage.innerHTML = '<p class="text-green-600 font-medium">Metode pembayaran berhasil disimpan.</p>';
             } catch (error) {
                 console.error('Error saving payment settings:', error);

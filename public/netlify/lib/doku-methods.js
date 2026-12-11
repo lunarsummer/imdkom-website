@@ -30,6 +30,8 @@ const DEFAULT_METHOD_CODES = Object.freeze([
     'EMONEY_DOKU'
 ]);
 
+const { PROJECT_ID, firestoreGetPublic } = require('./doku-lib');
+
 const methodByCode = new Map(METHODS.map((method) => [method.code, method]));
 
 const parseCodes = (raw) => String(raw || '')
@@ -37,15 +39,53 @@ const parseCodes = (raw) => String(raw || '')
     .map((code) => code.trim().toUpperCase())
     .filter(Boolean);
 
-const getEnabledMethods = () => {
-    const envCodes = parseCodes(process.env.DOKU_PAYMENT_METHODS);
-    const codes = envCodes.length > 0 ? envCodes : DEFAULT_METHOD_CODES;
+const normalizeMethodCodes = (codes) => {
     const seen = new Set();
-    return codes.map((code) => methodByCode.get(code)).filter((method) => {
+    return (Array.isArray(codes) ? codes : []).map((code) => {
+        return methodByCode.get(String(code || '').trim().toUpperCase());
+    }).filter((method) => {
         if (!method || seen.has(method.code)) return false;
         seen.add(method.code);
         return true;
     });
+};
+
+const getEnvMethodCodes = () => {
+    const envCodes = parseCodes(process.env.DOKU_PAYMENT_METHODS);
+    return envCodes.length > 0 ? envCodes : DEFAULT_METHOD_CODES;
+};
+
+const getAdminMethodCodes = async () => {
+    const docData = await firestoreGetPublic(
+        `projects/${PROJECT_ID}/databases/(default)/documents/settings/paymentInfo`
+    );
+    const fields = docData && docData.fields;
+    if (!fields || !fields.dokuEnabledMethods) return null;
+
+    const arrayValue = fields.dokuEnabledMethods.arrayValue;
+    if (!arrayValue) return null;
+
+    return (arrayValue.values || [])
+        .map((value) => value && value.stringValue)
+        .filter(Boolean);
+};
+
+const getEnabledMethods = () => normalizeMethodCodes(getEnvMethodCodes());
+
+const getEnabledMethodsAsync = async () => {
+    let codes;
+    try {
+        const adminCodes = await getAdminMethodCodes();
+        codes = adminCodes === null ? getEnvMethodCodes() : adminCodes;
+    } catch (error) {
+        codes = getEnvMethodCodes();
+    }
+    return normalizeMethodCodes(codes);
+};
+
+const getAllMethodsWithStatusAsync = async () => {
+    const enabled = new Set((await getEnabledMethodsAsync()).map((method) => method.code));
+    return METHODS.map((method) => Object.assign({}, method, { enabled: enabled.has(method.code) }));
 };
 
 const findMethod = (code) => methodByCode.get(String(code || '').trim().toUpperCase()) || null;
@@ -55,10 +95,18 @@ const isMethodEnabled = (code) => {
     return getEnabledMethods().some((method) => method.code === normalized);
 };
 
+const isMethodEnabledAsync = async (code) => {
+    const normalized = String(code || '').trim().toUpperCase();
+    return (await getEnabledMethodsAsync()).some((method) => method.code === normalized);
+};
+
 module.exports = {
     METHODS,
     DEFAULT_METHOD_CODES,
     getEnabledMethods,
+    getEnabledMethodsAsync,
+    getAllMethodsWithStatusAsync,
     findMethod,
-    isMethodEnabled
+    isMethodEnabled,
+    isMethodEnabledAsync
 };

@@ -16,7 +16,7 @@
 // ============================================================
 
 const crypto = require('crypto');
-const { findMethod, isMethodEnabled } = require('../lib/doku-methods');
+const { findMethod, getEnabledMethodsAsync } = require('../lib/doku-methods');
 
 const json = (statusCode, body) => ({
     statusCode,
@@ -119,10 +119,18 @@ exports.handler = async function (event) {
     if (!PROGRAM_ID_RE.test(programId)) return json(400, { error: 'Program ID tidak valid.' });
     if (kodeReferral && !REFERRAL_RE.test(kodeReferral)) return json(400, { error: 'Kode referral tidak valid.' });
 
+    const enabledMethods = await getEnabledMethodsAsync();
+    const enabledCodes = new Set(enabledMethods.map((method) => method.code));
     const selectedMethod = methodCode ? findMethod(methodCode) : null;
-    if (methodCode && (!selectedMethod || !isMethodEnabled(methodCode))) {
+    if (methodCode && (!selectedMethod || !enabledCodes.has(methodCode))) {
         return json(400, {
             error: 'Metode pembayaran tidak tersedia. Pilih metode lain.',
+            code: 'PAYMENT_METHOD_NOT_AVAILABLE'
+        });
+    }
+    if (!methodCode && !enabledMethods.length) {
+        return json(400, {
+            error: 'Belum ada metode pembayaran yang aktif.',
             code: 'PAYMENT_METHOD_NOT_AVAILABLE'
         });
     }
@@ -243,7 +251,11 @@ exports.handler = async function (event) {
             name: nama
         }
     };
-    if (selectedMethod) payload.payment.payment_method_types = [selectedMethod.code];
+    if (selectedMethod) {
+        payload.payment.payment_method_types = [selectedMethod.code];
+    } else if (enabledMethods.length) {
+        payload.payment.payment_method_types = enabledMethods.map((method) => method.code);
+    }
     if (email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) payload.customer.email = email;
     if (phone && phone.length >= 9) payload.customer.phone = phone;
 

@@ -2097,10 +2097,14 @@
 
         const loadPayMethods = async function () {
             let methods = [];
+            let loadOk = false;
             try {
                 const res = await fetch('/.netlify/functions/doku-methods', { headers: { Accept: 'application/json' } });
                 const data = await res.json().catch(function () { return {}; });
-                if (res.ok && Array.isArray(data.methods)) methods = data.methods;
+                if (res.ok && Array.isArray(data.methods)) {
+                    methods = data.methods;
+                    loadOk = true;
+                }
             } catch (err) {
                 console.warn('Gagal memuat metode DOKU:', err);
             }
@@ -2116,7 +2120,7 @@
                     note: String(method.note || '')
                 };
             });
-            if (!payMethods.length) {
+            if (!payMethods.length && !loadOk) {
                 payMethods = [{ code: '', label: 'Semua metode DOKU', group: 'Lainnya', badge: 'DOKU', note: 'Pilih metode di panel DOKU' }];
             }
             payMethodsReady = true;
