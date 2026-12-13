@@ -2130,8 +2130,31 @@
             updatePaymentGate();
         };
 
-        // Minta sesi DOKU saat Konfirmasi & Bayar, sebelum registrasi disimpan. Referral
-        // tidak valid → error inline & registrasi TIDAK tersimpan.
+        // Validasi harga server SEBELUM registrasi disimpan. Referral tidak valid
+        // -> error inline & registrasi/tracking TIDAK dibuat.
+        const requestDokuPrice = async function () {
+            const kodeReferral = String((document.getElementById('regKodeReferral') || {}).value || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+            let res;
+            let data = {};
+            try {
+                res = await fetch('/.netlify/functions/doku-price', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ programId: programId, kelas: currentKelas, kodeReferral: kodeReferral })
+                });
+                data = await res.json().catch(function () { return {}; });
+            } catch (err) {
+                console.error('[doku-price] gagal menghubungi server:', err);
+                return { ok: false, code: 'NETWORK', message: 'Gagal menghubungi server pembayaran. Periksa koneksi lalu coba lagi.' };
+            }
+            if (!res.ok) {
+                console.error('[doku-price] HTTP ' + res.status, data);
+                const code = String((data && data.code) || '');
+                return { ok: false, code: code, message: (data && data.error) || ('HTTP ' + res.status), referralError: code.indexOf('REFERRAL_') === 0 };
+            }
+            return { ok: true, grossAmount: Number(data.grossAmount), potongan: Number(data.potongan || 0), kodeReferral: String(data.kodeReferral || '') };
+        };
+
         const requestDokuCheckout = async function () {
             const methodCode = selectedMethodCode();
             if (dokuSession && String(dokuSession.method || '') !== methodCode) {
@@ -2281,10 +2304,37 @@
                 return;
             }
 
-            // Minta sesi DOKU DULU (validasi referral di server), simpan pendaftaran
-            // HANYA jika sesi valid, baru buka modal pembayaran DOKU.
+            // 1. Validasi harga/referral di server. 2. Simpan registrasi + tracking.
+            // 3. Baru minta invoice DOKU (server membaca tracking sebagai sumber harga).
             btn.disabled = true;
-            btn.innerHTML = '<span>Menyiapkan pembayaran...</span>';
+            btn.innerHTML = '<span>Memeriksa harga...</span>';
+            const price = await requestDokuPrice();
+            if (!price.ok) {
+                hideLoadingOverlay();
+                btn.disabled = false;
+                btn.innerHTML = '<span>Konfirmasi &amp; Bayar</span>';
+                if (price.referralError) {
+                    setReferralState('error', referralErrorMessage(price.code, price.message));
+                    if (refInput) refInput.focus();
+                } else {
+                    showQrisToast('error', 'Gagal menyiapkan pembayaran', price.message);
+                }
+                return;
+            }
+            const checkoutData = { grossAmount: price.grossAmount, potonganReferral: price.potongan, kodeReferral: price.kodeReferral };
+            btn.innerHTML = '<span>Menyimpan pendaftaran...</span>';
+            const ok = await doRegister(checkoutData);
+            if (!ok) {
+                hideLoadingOverlay();
+                dokuSession = null;
+                dokuSessionSource = null;
+                savePendingPayment({ dokuSession: null });
+                btn.disabled = false;
+                btn.innerHTML = '<span>Konfirmasi &amp; Bayar</span>';
+                return;
+            }
+            btn.disabled = true;
+            btn.innerHTML = '<span>Menyiapkan pembayaran DOKU...</span>';
             const r = await requestDokuCheckout();
             if (!r.ok) {
                 hideLoadingOverlay();
@@ -2296,18 +2346,6 @@
                 } else {
                     showQrisToast('error', 'Gagal menyiapkan pembayaran', r.message);
                 }
-                return;
-            }
-            const checkoutData = r.fromCache ? null : { grossAmount: r.grossAmount, potonganReferral: r.potonganReferral, kodeReferral: r.kodeReferral };
-            btn.innerHTML = '<span>Menyimpan pendaftaran...</span>';
-            const ok = await doRegister(checkoutData);
-            if (!ok) {
-                hideLoadingOverlay();
-                dokuSession = null;
-                dokuSessionSource = null;
-                savePendingPayment({ dokuSession: null });
-                btn.disabled = false;
-                btn.innerHTML = '<span>Konfirmasi &amp; Bayar</span>';
                 return;
             }
             btn.disabled = true;

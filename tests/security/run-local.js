@@ -5,6 +5,7 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..', '..');
 const tests = [
   { name: 'doku-lib', file: 'test-doku-lib.js' },
+  { name: 'doku-price', file: 'test-doku-price.js' },
   { name: 'doku-notify', file: 'test-doku-notify.js' },
   { name: 'doku-checkout', file: 'test-doku-checkout.js' },
   { name: 'apply-paid-status', file: 'test-apply-paid.js' },
