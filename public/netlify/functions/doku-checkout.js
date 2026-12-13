@@ -183,6 +183,11 @@ exports.handler = async function (event) {
         payment: { payment_due_date: 60 },
         customer: {
             name: nama
+        },
+        additional_info: {
+            // Pastikan notifikasi selalu kembali ke fungsi ini, meskipun
+            // Notification URL di Back Office DOKU belum diset/salah domain.
+            override_notification_url: SITE_URL + '/.netlify/functions/doku-notify'
         }
     };
     if (selectedMethod) {

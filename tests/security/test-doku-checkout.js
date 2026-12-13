@@ -75,6 +75,7 @@ function check(name, expected, actual, extra) {
   check('token-only checkout allowed', 200, r.statusCode, ok.grossAmount);
   check('token-only uses tracking program price', 100000, dokuPayload && dokuPayload.order.amount);
   check('token-only uses tracking participant name', 'Budi', dokuPayload && dokuPayload.customer.name);
+  check('invoice overrides webhook to doku-notify', true, !!(dokuPayload && dokuPayload.additional_info && dokuPayload.additional_info.override_notification_url.endsWith('/.netlify/functions/doku-notify')));
 
   r = await handler(event({ token: TOKEN, kelas: 'privat' }));
   check('client kelas tamper rejected', 400, r.statusCode, JSON.parse(r.body).code);

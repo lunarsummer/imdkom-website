@@ -142,6 +142,12 @@ function check(name, expected, actual, extra) {
   check('duplicate paid webhook acked', 200, r.statusCode, d.status);
   check('duplicate paid webhook does not commit', 0, commitCount);
 
+  const savedSA = process.env.FIREBASE_SERVICE_ACCOUNT;
+  delete process.env.FIREBASE_SERVICE_ACCOUNT;
+  r = await handler(buildEvent());
+  check('missing service account fails closed', 500, r.statusCode, JSON.parse(r.body).error);
+  process.env.FIREBASE_SERVICE_ACCOUNT = savedSA;
+
   const failed = results.filter(x => !x.pass);
   console.log(`\n${results.length - failed.length}/${results.length} expectations met`);
   process.exit(failed.length ? 1 : 0);

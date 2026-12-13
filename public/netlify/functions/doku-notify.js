@@ -162,12 +162,14 @@ exports.handler = async function (event) {
     // ---------- 3. Tandai dokumen jika lunas ----------
     const SA_RAW = process.env.FIREBASE_SERVICE_ACCOUNT;
     if (!SA_RAW) {
-        return json(200, { received: true, warning: 'FIREBASE_SERVICE_ACCOUNT belum diset — status tidak diverifikasi otomatis.' });
+        console.error('Notify DOKU: FIREBASE_SERVICE_ACCOUNT belum diset; status tidak dapat diverifikasi.');
+        return json(500, { error: 'FIREBASE_SERVICE_ACCOUNT belum diset.' });
     }
 
     let sa;
     try { sa = JSON.parse(SA_RAW); } catch (e) {
-        return json(200, { received: true, warning: 'FIREBASE_SERVICE_ACCOUNT tidak valid.' });
+        console.error('Notify DOKU: FIREBASE_SERVICE_ACCOUNT tidak valid:', e.message);
+        return json(500, { error: 'FIREBASE_SERVICE_ACCOUNT tidak valid.' });
     }
 
     let accessToken;
@@ -175,7 +177,7 @@ exports.handler = async function (event) {
         accessToken = await getAccessToken(sa);
     } catch (e) {
         console.error('Notify DOKU: gagal ambil access token:', e.message);
-        return json(200, { received: true, warning: 'Gagal autentikasi ke Firestore.' });
+        return json(500, { error: 'Gagal autentikasi ke Firestore.' });
     }
 
     const channelCode = String((body.channel && (body.channel.id || body.channel.code)) || (body.service && (body.service.id || body.service.code)) || '').slice(0, 64);
