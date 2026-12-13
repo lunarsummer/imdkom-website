@@ -125,33 +125,6 @@ function normalizeInvoiceData(raw) {
     };
 }
 
-function loadLogoDataUrl() {
-    return new Promise(function (resolve) {
-        const image = new Image();
-        image.decoding = 'async';
-        image.onload = function () {
-            try {
-                const width = image.naturalWidth || image.width || 840;
-                const height = image.naturalHeight || image.height || 137;
-                const canvas = document.createElement('canvas');
-                canvas.width = Math.max(1, Math.round(width * 3));
-                canvas.height = Math.max(1, Math.round(height * 3));
-                const ctx = canvas.getContext('2d');
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
-                ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-                resolve(canvas.toDataURL('image/png'));
-            } catch (err) {
-                resolve('');
-            }
-        };
-        image.onerror = function () {
-            resolve('');
-        };
-        image.src = '/assets/images/logo/imdkom.svg';
-    });
-}
-
 function drawLine(doc, y, x1, x2) {
     doc.setDrawColor(LINE[0], LINE[1], LINE[2]);
     doc.setLineWidth(0.3);
@@ -165,7 +138,7 @@ function drawLabel(doc, value, x, y, align) {
     doc.text(String(value || '').toUpperCase(), x, y, align ? { align: align } : undefined);
 }
 
-function drawInvoice(doc, data, logo) {
+function drawInvoice(doc, data) {
     const W = 210;
     const M = 16;
     const CW = W - M * 2;
@@ -178,52 +151,27 @@ function drawInvoice(doc, data, logo) {
     });
 
     let y = M;
-    if (logo) {
-        const logoW = 42;
-        const logoH = logoW * (1084 / 6655);
-        try {
-            doc.addImage(logo, 'PNG', M, y - 1, logoW, logoH);
-        } catch (err) {
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(21);
-            doc.setTextColor(INK[0], INK[1], INK[2]);
-            doc.text('IMDKOM', M, y + 5);
-        }
-    } else {
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(21);
-        doc.setTextColor(INK[0], INK[1], INK[2]);
-        doc.text('IMDKOM', M, y + 5);
-    }
-
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.8);
+    doc.setFontSize(27);
     doc.setTextColor(INK[0], INK[1], INK[2]);
-    doc.text(COMPANY.name, W - M, y + 1, { align: 'right' });
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.2);
-    doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
-    doc.text(COMPANY.address1, W - M, y + 4.2, { align: 'right' });
-    doc.text(COMPANY.address2, W - M, y + 7.4, { align: 'right' });
-    doc.text('WA ' + COMPANY.phone + '  |  ' + COMPANY.email, W - M, y + 10.6, { align: 'right' });
-    doc.text(COMPANY.website + '  |  ' + COMPANY.instagram, W - M, y + 13.8, { align: 'right' });
-
-    drawLine(doc, y + 20, M, W - M);
-
-    y = 37;
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(28);
-    doc.setTextColor(INK[0], INK[1], INK[2]);
-    doc.text('INVOICE', M, y);
+    doc.text('INVOICE', M, y + 8);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
-    doc.text('Bukti pembayaran resmi', M, y + 6);
+    doc.text('Bukti pembayaran resmi', M, y + 14);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.2);
+    doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
+    doc.text(COMPANY.address1, W - M, y + 1, { align: 'right' });
+    doc.text(COMPANY.address2, W - M, y + 4.2, { align: 'right' });
+    doc.text('WA ' + COMPANY.phone + '  |  ' + COMPANY.email, W - M, y + 7.4, { align: 'right' });
+    doc.text(COMPANY.website + '  |  ' + COMPANY.instagram, W - M, y + 10.6, { align: 'right' });
 
     const badgeW = 27;
     const badgeH = 8;
     const badgeX = W - M - badgeW;
-    const badgeY = y - 6.5;
+    const badgeY = y + 17;
     doc.setFillColor(GREEN_SOFT[0], GREEN_SOFT[1], GREEN_SOFT[2]);
     doc.setDrawColor(GREEN[0], GREEN[1], GREEN[2]);
     doc.setLineWidth(0.35);
@@ -233,36 +181,39 @@ function drawInvoice(doc, data, logo) {
     doc.setTextColor(GREEN[0], GREEN[1], GREEN[2]);
     doc.text('LUNAS', badgeX + badgeW / 2, badgeY + 5.2, { align: 'center' });
 
+    drawLine(doc, y + 25, M, W - M);
+
+    y = 50;
     const metaX = W - M;
-    drawLabel(doc, 'No. Invoice', metaX, y + 13, 'right');
+    drawLabel(doc, 'No. Invoice', metaX, y, 'right');
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
     doc.setTextColor(INK[0], INK[1], INK[2]);
-    doc.text(data.invoiceNo, metaX, y + 17, { align: 'right' });
-    drawLabel(doc, 'Tanggal', metaX, y + 22, 'right');
+    doc.text(data.invoiceNo, metaX, y + 4, { align: 'right' });
+    drawLabel(doc, 'Tanggal', metaX, y + 9, 'right');
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
     doc.setTextColor(INK[0], INK[1], INK[2]);
-    doc.text(data.paidLabel, metaX, y + 26, { align: 'right' });
+    doc.text(data.paidLabel, metaX, y + 13, { align: 'right' });
 
-    drawLabel(doc, 'Ditagihkan kepada', M, y + 13);
+    drawLabel(doc, 'Ditagihkan kepada', M, y);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(12);
     doc.setTextColor(INK[0], INK[1], INK[2]);
-    doc.text(data.nama, M, y + 19);
+    doc.text(data.nama, M, y + 6);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
     doc.setTextColor(INK[0], INK[1], INK[2]);
-    doc.text(data.program, M, y + 25);
+    doc.text(data.program, M, y + 12);
     doc.setFont('courier', 'normal');
     doc.setFontSize(8.5);
     doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
-    doc.text('Token: ' + data.token, M, y + 30.5);
+    doc.text('Token: ' + data.token, M, y + 17.5);
 
     drawLine(doc, 72, M, W - M);
 
     const tableX = M;
-    const tableY = 80;
+    const tableY = 79;
     const descWidth = 92;
     const priceX = M + 116;
     const discountX = M + 148;
@@ -352,7 +303,7 @@ function drawInvoice(doc, data, logo) {
         infoRowY += Math.max(5.5, lines.length * 4.2 + 1.5);
     });
 
-    drawLabel(doc, 'Catatan', M, 178);
+    drawLabel(doc, 'Catatan', M, 174);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
     doc.setTextColor(INK[0], INK[1], INK[2]);
@@ -361,7 +312,7 @@ function drawInvoice(doc, data, logo) {
         + 'Dokumen diterbitkan secara elektronik dan tidak memerlukan tanda tangan basah.',
         CW
     );
-    doc.text(note, M, 184);
+    doc.text(note, M, 180);
 
     drawLine(doc, 270, M, W - M);
     doc.setFont('helvetica', 'bold');
@@ -383,7 +334,6 @@ export async function downloadInvoicePdf(raw) {
     }
     const data = normalizeInvoiceData(raw);
     const doc = new JsPDFCtor({ unit: 'mm', format: 'a4', orientation: 'portrait' });
-    const logo = await loadLogoDataUrl();
-    drawInvoice(doc, data, logo);
+    drawInvoice(doc, data);
     doc.save('invoice-' + data.token + '.pdf');
 }
