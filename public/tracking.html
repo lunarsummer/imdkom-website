@@ -29,7 +29,6 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" defer></script>
-    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
     <script src="https://unpkg.com/lucide@1.70.0" defer></script>
     <style>
         :root {
@@ -129,25 +128,6 @@
         .pay-receipt-note.error { color: #b91c1c; }
         .pay-receipt-note a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 
-        /* === RECEIPT (mirror of register.html kwitansi card) === */
-        .track-receipt-wrap { position: fixed; left: -10000px; top: 0; width: 460px; }
-        .receipt-card { background: #ffffff; border: 1px solid #e3e6eb; border-radius: 1rem; overflow: hidden; box-shadow: 0 14px 34px rgba(13, 13, 13, 0.10); font-family: 'Inter', 'Poppins', sans-serif; max-width: 460px; }
-        .receipt-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 0.9rem 1rem 0.8rem; background: #0d0d0d; }
-        .receipt-brand { font-family: 'Anton', sans-serif; font-size: 1.35rem; line-height: 1; letter-spacing: 0.04em; color: #ffffff; margin: 0; }
-        .receipt-doc { font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: #9aa3af; margin: 0.32rem 0 0; }
-        .receipt-status { font-family: 'Inter', sans-serif; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.18em; color: #065f46; background: #34d399; border-radius: 999px; padding: 0.42rem 0.9rem 0.38rem; line-height: 1; }
-        .receipt-total { text-align: center; padding: 0.95rem 1rem 0.8rem; border-bottom: 1px dashed #d9dde3; }
-        .receipt-label { display: block; font-family: 'Inter', sans-serif; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #6b7280; line-height: 1.35; }
-        .receipt-total-value { font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 600; font-size: 2.1rem; line-height: 1.1; color: #0d0d0d; margin: 0.3rem 0 0; letter-spacing: -0.01em; }
-        .receipt-total-sub { font-family: 'Inter', sans-serif; font-size: 0.78rem; color: #6b7280; margin: 0.28rem 0 0; }
-        .receipt-rows { padding: 0.75rem 1rem; border-bottom: 1px dashed #d9dde3; display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem 1rem; }
-        .receipt-row { border-bottom: 1px solid #f1f1f1; padding-bottom: 0.4rem; }
-        .receipt-row p, .receipt-meta p { font-family: 'Inter', sans-serif; font-size: 0.8rem; color: #1f2937; font-weight: 600; margin: 0.18rem 0 0; overflow-wrap: anywhere; line-height: 1.4; }
-        .receipt-row-span-2 { grid-column: span 2; border-bottom: 1px solid #f1f1f1; padding-bottom: 0.4rem; }
-        .receipt-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; padding: 0.65rem 1rem; border-bottom: 1px dashed #d9dde3; }
-        .receipt-token { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.6rem 1rem; border-bottom: 1px dashed #d9dde3; }
-        .receipt-token strong { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 0.82rem; letter-spacing: 0.08em; color: #111827; overflow-wrap: anywhere; }
-        .receipt-web { font-family: 'Inter', sans-serif; font-size: 0.75rem; color: #6b7280; text-align: center; padding: 0.55rem 1rem 0.75rem; margin: 0; }
 
         .security-note { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.9rem; font-size: 0.72rem; color: #64748b; }
 
@@ -292,8 +272,9 @@
 
             <button type="button" id="trackDownloadBtn" class="cta dl-receipt-btn" hidden>
                 <i data-lucide="download" class="w-4 h-4"></i>
-                Download Kwitansi (PDF)
+                Download Invoice (PDF)
             </button>
+            <p id="trackDownloadNote" class="pay-receipt-note" hidden></p>
 
             <button type="button" id="trackWaConfirm" class="cta wa-confirm-btn" hidden>
                 <i data-lucide="message-circle" class="w-4 h-4"></i>
@@ -309,39 +290,9 @@
         <span class="secure"><i data-lucide="lock" class="w-3.5 h-3.5"></i>Verifikasi token</span>
     </footer>
 
-    <!-- Receipt template for PDF download (mirrored from register.html) -->
-    <div class="track-receipt-wrap" aria-hidden="true">
-        <div class="receipt-card" id="trackReceipt">
-            <div class="receipt-head">
-                <div>
-                    <p class="receipt-brand">IMDKOM</p>
-                    <p class="receipt-doc">Kwitansi Pembayaran</p>
-                </div>
-                <span class="receipt-status">LUNAS</span>
-            </div>
-            <div class="receipt-total">
-                <span class="receipt-label">Total Dibayarkan</span>
-                <p class="receipt-total-value" id="trNominal">-</p>
-                <p class="receipt-total-sub"><span id="trMetode">-</span></p>
-            </div>
-            <div class="receipt-meta">
-                <div><span class="receipt-label">ID Transaksi</span><p id="trTransactionId">-</p></div>
-                <div><span class="receipt-label">Tanggal Bayar</span><p id="trPaidAt">-</p></div>
-            </div>
-            <div class="receipt-rows">
-                <div class="receipt-row-span-2"><span class="receipt-label">Program</span><p id="trProgram">-</p></div>
-                <div class="receipt-row-span-2"><span class="receipt-label">Nama Peserta</span><p id="trNama">-</p></div>
-            </div>
-            <div class="receipt-token">
-                <span class="receipt-label" style="margin: 0;">Token</span>
-                <strong id="trToken">-</strong>
-            </div>
-            <p class="receipt-web">imdkomyogyakarta.netlify.app</p>
-        </div>
-    </div>
-
     <script type="module">
         import { db, doc, getDoc } from './assets/js/firebase.js';
+        import { downloadInvoicePdf } from './assets/js/invoice-pdf.js';
 
         const form = document.getElementById('trackForm');
         const tokenInput = document.getElementById('trackToken');
@@ -359,6 +310,7 @@
         const backBtn = document.getElementById('trackBack');
         const waConfirmBtn = document.getElementById('trackWaConfirm');
         const downloadBtn = document.getElementById('trackDownloadBtn');
+        const downloadNote = document.getElementById('trackDownloadNote');
         const refreshBtn = document.getElementById('trackRefresh');
         const payPendingBox = document.getElementById('trackPayPending');
         const payProgramEl = document.getElementById('trackPayProgram');
@@ -405,6 +357,13 @@
             payNote.textContent = text || '';
             payNote.classList.toggle('error', !!isError);
             payNote.hidden = !text;
+        };
+
+        const setDownloadNote = function (text, isError) {
+            if (!downloadNote) return;
+            downloadNote.textContent = text || '';
+            downloadNote.classList.toggle('error', !!isError);
+            downloadNote.hidden = !text;
         };
 
         const payBtnLabel = function (text) {
@@ -675,6 +634,7 @@
 
             const isPaid = data.statusPembayaran === 'Terverifikasi';
             if (downloadBtn) downloadBtn.hidden = !isPaid;
+            if (isPaid) setDownloadNote('');
             if (waConfirmBtn) waConfirmBtn.hidden = !isPaid;
             if (payPendingBox) {
                 payPendingBox.hidden = isPaid;
@@ -779,109 +739,34 @@
             message.innerHTML = '';
             if (waConfirmBtn) waConfirmBtn.hidden = true;
             if (downloadBtn) downloadBtn.hidden = true;
+            setDownloadNote('');
             if (payPendingBox) payPendingBox.hidden = true;
             lastTracked = null;
             lastWa4 = '';
             tokenInput.focus();
         });
 
-        const fillTrackReceipt = function () {
-            if (!lastTracked) return;
-            const d = lastTracked;
-            const fmtPaid = function (v) {
-                const s = String(v || '').trim();
-                const m = s.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
-                if (!m) return s || '-';
-                const months = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
-                const day = parseInt(m[3], 10), mo = months[parseInt(m[2], 10) - 1] || '-';
-                return day + ' ' + mo + ' ' + m[1] + ' ' + m[4] + ':' + m[5];
-            };
-            const setT = function (id, v) { const el = document.getElementById(id); if (el) el.textContent = v || '-'; };
-            const paymentMethodLabel = function (rec) {
-                if (!rec) return 'DOKU Checkout';
-                const pt = String(rec.paymentType || '').trim().toLowerCase();
-                const acq = String(rec.acquirer || '').trim().toLowerCase();
-                const storeVal = String(rec.store || '').trim().toLowerCase();
-                if (pt) {
-                    // Channel DOKU Checkout (VIRTUAL_ACCOUNT_BCA, QRIS, EMONEY_OVO, dst.)
-                    if (pt.indexOf('virtual_account_') === 0) {
-                        return 'VA ' + pt.slice('virtual_account_'.length).replace(/_/g, ' ').toUpperCase();
-                    }
-                    if (pt.indexOf('emoney_') === 0) {
-                        return pt.slice('emoney_'.length).replace(/_/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
-                    }
-                    if (pt.indexOf('online_to_offline_') === 0) {
-                        const g = pt.slice('online_to_offline_'.length).replace(/_/g, ' ');
-                        return g.charAt(0).toUpperCase() + g.slice(1);
-                    }
-                    if (pt.indexOf('peer_to_peer_') === 0) {
-                        const p = pt.slice('peer_to_peer_'.length).replace(/_/g, ' ');
-                        return p.charAt(0).toUpperCase() + p.slice(1);
-                    }
-                    if (pt.indexOf('direct_debit_') === 0) {
-                        return 'Direct Debit ' + pt.slice('direct_debit_'.length).replace(/_/g, ' ').toUpperCase();
-                    }
-                    if (pt.indexOf('qris') === 0) return 'QRIS';
-                    switch (pt) {
-                        case 'qris': return 'QRIS';
-                        case 'credit_card': return 'Kartu Kredit';
-                        // Channel Midtrans (data lama)
-                        case 'gopay': return 'GoPay';
-                        case 'shopeepay': return 'ShopeePay';
-                        case 'bank_transfer': return acq ? ('Transfer ' + acq.toUpperCase() + ' (VA)') : 'VA / Transfer Bank';
-                        case 'echannel': return 'Mandiri Bill Payment';
-                        case 'cstore':
-                            if (storeVal === 'alfamart') return 'Alfamart';
-                            if (storeVal === 'indomaret') return 'Indomaret';
-                            return storeVal ? ('Gerai ' + storeVal.charAt(0).toUpperCase() + storeVal.slice(1)) : 'Gerai cstore';
-                        case 'akulaku': return 'Akulaku';
-                        case 'kredivo': return 'Kredivo';
-                        default: return pt.charAt(0).toUpperCase() + pt.slice(1).replace(/_/g, ' ');
-                    }
-                }
-                const legacy = String(rec.metodePembayaran || '').trim();
-                const legacyLc = legacy.toLowerCase();
-                if (legacy && legacyLc !== 'snap' && legacyLc !== 'doku') return legacy;
-                return 'DOKU Checkout';
-            };
-            setT('trProgram', d.programNama || '-');
-            setT('trNama', d.nama || '-');
-            setT('trNominal', d.nominalPembayaran || '-');
-            setT('trMetode', paymentMethodLabel(d));
-            setT('trTransactionId', d.transactionId || '-');
-            setT('trPaidAt', fmtPaid(d.settlementTime || d.transactionTime || ''));
-            setT('trToken', d.token || '-');
-        };
-
         const handleTrackDownload = async function () {
             if (!lastTracked) return;
+            setDownloadNote('');
             if (lastTracked.statusPembayaran !== 'Terverifikasi') {
-                setPayNote('Kwitansi baru bisa diunduh setelah pembayaran terverifikasi.', true);
+                setDownloadNote('Invoice baru bisa diunduh setelah pembayaran terverifikasi.', true);
                 return;
             }
-            fillTrackReceipt();
-            const source = document.getElementById('trackReceipt');
-            if (!source) return;
             if (downloadBtn) {
                 downloadBtn.disabled = true;
-                downloadBtn.innerHTML = '<i data-lucide="loader" class="w-4 h-4"></i> Menyiapkan PDF...';
+                downloadBtn.innerHTML = '<i data-lucide="loader" class="w-4 h-4"></i> Menyiapkan invoice...';
+                if (typeof lucide !== 'undefined') lucide.createIcons();
             }
             try {
-                const JsPDFCtor = window.jspdf && window.jspdf.jsPDF;
-                if (!JsPDFCtor || !window.html2canvas) throw new Error('Library PDF belum termuat. Refresh halaman lalu coba lagi.');
-                const canvas = await window.html2canvas(source, { scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false });
-                const imgData = canvas.toDataURL('image/png');
-                const doc = new JsPDFCtor({ unit: 'mm', format: 'a5', orientation: 'portrait' });
-                const imgW = 148, imgH = (canvas.height * imgW) / canvas.width;
-                doc.addImage(imgData, 'PNG', 0, 0, imgW, Math.min(imgH, 210));
-                doc.save('kwitansi-' + (lastTracked.token || 'imdkom') + '.pdf');
+                await downloadInvoicePdf(lastTracked);
             } catch (err) {
-                console.error('Gagal membuat PDF:', err);
-                renderError('Gagal membuat PDF. ' + ((err && err.message) || 'Coba lagi.'));
+                console.error('Gagal membuat invoice:', err);
+                setDownloadNote('Gagal membuat invoice. ' + ((err && err.message) || 'Coba lagi.'), true);
             } finally {
                 if (downloadBtn) {
                     downloadBtn.disabled = false;
-                    downloadBtn.innerHTML = '<i data-lucide="download" class="w-4 h-4"></i> Download Kwitansi (PDF)';
+                    downloadBtn.innerHTML = '<i data-lucide="download" class="w-4 h-4"></i> Download Invoice (PDF)';
                     if (typeof lucide !== 'undefined') lucide.createIcons();
                 }
             }
