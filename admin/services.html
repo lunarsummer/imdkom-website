@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Computer Service | Admin IMDKOM</title>
-    
+
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@1.70.0"></script>
     <link rel="stylesheet" href="./assets/css/admin.css">
@@ -118,8 +118,8 @@
 
             <!-- Program Kursus — dengan submenu -->
             <div class="nav-group">
-                <button type="button" 
-                        class="nav-link nav-group-toggle w-full justify-between" 
+                <button type="button"
+                        class="nav-link nav-group-toggle w-full justify-between"
                         data-target="submenu-program">
                     <span class="flex items-center gap-2">
                         <i data-lucide="book-open" class="w-4 h-4"></i>
@@ -212,7 +212,7 @@
             <div class="flex items-start gap-3">
                 <i data-lucide="info" class="w-5 h-5 text-brand flex-shrink-0 mt-0.5"></i>
                 <p class="text-sm text-gray-600">
-                    Urutan akan dirapikan secara otomatis (1, 2, 3, dst) saat halaman ini dimuat atau setelah menghapus layanan. 
+                    Urutan akan dirapikan secara otomatis (1, 2, 3, dst) saat halaman ini dimuat atau setelah menghapus layanan.
                     Untuk mengganti gambar, silakan klik <strong>Edit</strong> pada layanan.
                 </p>
             </div>
@@ -251,6 +251,7 @@
         import { auth, onAuthStateChanged, signOut, db, collection, getDocs, query, orderBy, deleteDoc, doc, writeBatch } from './assets/js/firebase.js';
         import { optimizeCloudinaryUrl } from './assets/js/cloudinary.js';
         import { PLACEHOLDER_IMAGE } from './assets/js/placeholder.js';
+        import { escapeHtml, safeHttpUrl } from './assets/js/utils.js';
 
         // ============================================================
         // MOBILE SIDEBAR
@@ -331,13 +332,13 @@
             try {
                 const q = query(collection(db, 'services'), orderBy('order', 'asc'));
                 const snapshot = await getDocs(q);
-                
+
                 if (snapshot.empty) return;
 
                 const batch = writeBatch(db);
                 let needsUpdate = false;
                 let index = 1;
-                
+
                 snapshot.forEach((docSnap) => {
                     const currentOrder = docSnap.data().order;
                     if (currentOrder !== index) {
@@ -346,7 +347,7 @@
                     }
                     index++;
                 });
-                
+
                 if (needsUpdate) {
                     await batch.commit();
                     console.log('✅ Urutan layanan telah dirapikan otomatis.');
@@ -373,10 +374,11 @@
                 let html = '';
                 snapshot.forEach((docSnap) => {
                     const data = docSnap.data();
-                    
-                    const thumbUrl = data.gambar 
+
+                    const thumbUrl = data.gambar
                         ? optimizeCloudinaryUrl(data.gambar, { width: 200, height: 200, crop: 'fill' })
                         : PLACEHOLDER_IMAGE;
+                    const thumbSrc = escapeHtml(safeHttpUrl(thumbUrl));
 
                     html += `
                         <tr>
@@ -386,7 +388,7 @@
                                 </span>
                             </td>
                             <td data-label="Gambar">
-                                <img src="${thumbUrl}" alt="${data.nama || ''}" 
+                                <img src="${thumbSrc}" alt="${escapeHtml(data.nama || '')}"
                                      class="w-12 h-12 object-cover rounded-lg border border-gray-200"
                                      onerror="this.onerror=null; this.src='${PLACEHOLDER_IMAGE}';" />
                             </td>
@@ -400,13 +402,13 @@
                             </td>
                             <td data-label="Aksi">
                                 <div class="flex gap-3">
-                                    <a href="service-form.html?id=${docSnap.id}" 
+                                    <a href="service-form.html?id=${docSnap.id}"
                                        class="text-brand hover:text-brand-light text-sm font-medium inline-flex items-center gap-1">
                                         <i data-lucide="edit-2" class="w-3.5 h-3.5"></i>
                                         Edit
                                     </a>
-                                    <button class="delete-btn text-red-600 hover:text-red-800 text-sm font-medium inline-flex items-center gap-1" 
-                                            data-id="${docSnap.id}" 
+                                    <button class="delete-btn text-red-600 hover:text-red-800 text-sm font-medium inline-flex items-center gap-1"
+                                            data-id="${docSnap.id}"
                                             data-name="${data.nama || ''}">
                                         <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                                         Hapus
@@ -423,13 +425,13 @@
                     btn.addEventListener('click', async () => {
                         const id = btn.dataset.id;
                         const name = btn.dataset.name;
-                        
+
                         if (confirm(`Hapus layanan "${name}"?\n\nTindakan ini tidak dapat dibatalkan.`)) {
                             try {
                                 btn.disabled = true;
                                 btn.innerHTML = `<i data-lucide="loader" class="w-3.5 h-3.5 animate-spin"></i>`;
                                 if (typeof lucide !== 'undefined') lucide.createIcons();
-                                
+
                                 await deleteDoc(doc(db, 'services', id));
                                 initPage();
                             } catch (error) {

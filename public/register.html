@@ -1486,6 +1486,8 @@
                     }, { merge: true });
                 } catch (trackingError) {
                     console.error('Gagal menulis mirror tracking:', trackingError);
+                    messageEl.innerHTML = '<p class="reg-error">Status pendaftaran gagal disiapkan. Silakan coba lagi atau hubungi admin.</p>';
+                    return false;
                 }
                 try {
                     savePendingPayment({

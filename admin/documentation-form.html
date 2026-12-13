@@ -270,6 +270,7 @@
     <script type="module">
         import { auth, onAuthStateChanged, signOut, db, doc, getDoc, addDoc, updateDoc, collection } from './assets/js/firebase.js';
         import { openCloudinaryUpload, optimizeCloudinaryUrl } from './assets/js/cloudinary.js';
+        import { escapeHtml, safeHttpUrl } from './assets/js/utils.js';
 
         let uploadedImages = [];
 
@@ -316,8 +317,9 @@
             uploadedImages.forEach((url, index) => {
                 const div = document.createElement('div');
                 div.className = 'gambar-item';
+                const previewSrc = escapeHtml(safeHttpUrl(optimizeCloudinaryUrl(url, { width: 150, height: 150, crop: 'fill' })));
                 div.innerHTML = `
-                    <img src="${optimizeCloudinaryUrl(url, { width: 150, height: 150, crop: 'fill' })}" class="preview-img" />
+                    <img src="${previewSrc}" class="preview-img" />
                     <button type="button" class="remove-btn" onclick="removeImage(${index})">×</button>
                 `;
                 gambarContainer.appendChild(div);

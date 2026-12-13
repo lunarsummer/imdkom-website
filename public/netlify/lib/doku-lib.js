@@ -16,6 +16,28 @@ const json = (statusCode, body) => ({
 const b64u = (str) => Buffer.from(str).toString('base64url');
 const b64uJson = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url');
 
+// Best-effort per-instance rate limiter. Bukan pengganti rate limit platform
+// (Netlify/WAF), tapi mencegah spam sederhana pada satu instance functions.
+const createRateLimiter = ({ max = 30, windowMs = 60000 } = {}) => {
+    const buckets = new Map();
+    return (key) => {
+        if (!key) return true;
+        const now = Date.now();
+        let bucket = buckets.get(key);
+        if (!bucket || now - bucket.start >= windowMs) {
+            bucket = { start: now, count: 0 };
+            buckets.set(key, bucket);
+        }
+        bucket.count += 1;
+        if (buckets.size > 10000) {
+            for (const [k, v] of buckets) {
+                if (now - v.start >= windowMs) buckets.delete(k);
+            }
+        }
+        return bucket.count <= max;
+    };
+};
+
 const safeEqual = (a, b) => {
     const ba = Buffer.from(String(a || ''), 'utf8');
     const bb = Buffer.from(String(b || ''), 'utf8');
@@ -31,6 +53,13 @@ const getHeader = (headers, name) => {
         if (keys[i].toLowerCase() === lower) return headers[keys[i]];
     }
     return '';
+};
+
+const getClientKey = (headers) => {
+    const direct = String(getHeader(headers, 'x-nf-client-connection-ip') || '').trim();
+    if (direct) return direct;
+    const forwarded = String(getHeader(headers, 'x-forwarded-for') || '').split(',')[0].trim();
+    return forwarded;
 };
 
 const dokuSignature = (clientId, secretKey, requestId, timestamp, target, digest) => {
@@ -119,6 +148,147 @@ const firestoreGetPublic = async (fullPath) => {
     return res.json().catch(() => null);
 };
 
+const PROGRAM_ID_RE = /^[A-Za-z0-9_-]{6,64}$/;
+const REFERRAL_RE = /^[A-Z0-9_-]{3,32}$/;
+
+const parsePrice = (v) => {
+    const digits = String(v == null ? '' : v).replace(/[^0-9]/g, '');
+    const n = parseInt(digits, 10);
+    return Number.isFinite(n) ? n : 0;
+};
+
+const fieldString = (fields, key) => {
+    const f = fields && fields[key];
+    return f && f.stringValue !== undefined ? f.stringValue : '';
+};
+
+const fieldBool = (fields, key) => {
+    const f = fields && fields[key];
+    return !!(f && f.booleanValue === true);
+};
+
+const fieldNumber = (fields, key) => {
+    const f = fields && fields[key];
+    if (!f) return 0;
+    if (f.integerValue !== undefined) return parseInt(f.integerValue, 10) || 0;
+    if (f.doubleValue !== undefined) return parseFloat(f.doubleValue) || 0;
+    if (f.stringValue !== undefined) return parsePrice(f.stringValue);
+    return 0;
+};
+
+// Satu-satunya sumber harga checkout: program + referral dari Firestore.
+// Jangan pernah memakai nominal yang dikirim/ditulis client.
+const calculateProgramPrice = async ({ programId, kelas, kodeReferral, enforceReferralLimits = true }) => {
+    const normalizedProgramId = String(programId || '').trim();
+    const normalizedKelas = String(kelas || 'reguler').trim().toLowerCase() === 'privat' ? 'privat' : 'reguler';
+    const normalizedReferral = String(kodeReferral || '').trim().toUpperCase();
+
+    if (!PROGRAM_ID_RE.test(normalizedProgramId)) {
+        return { ok: false, statusCode: 400, error: 'Program ID tidak valid.', code: 'PROGRAM_ID_INVALID' };
+    }
+    if (normalizedReferral && !REFERRAL_RE.test(normalizedReferral)) {
+        return { ok: false, statusCode: 400, error: 'Kode referral tidak valid.', code: 'REFERRAL_INVALID' };
+    }
+
+    let programDoc;
+    try {
+        programDoc = await firestoreGetPublic(`projects/${PROJECT_ID}/databases/(default)/documents/programs/${encodeURIComponent(normalizedProgramId)}`);
+    } catch (e) {
+        return { ok: false, statusCode: 502, error: 'Gagal membaca data program.', code: 'PROGRAM_READ_FAILED' };
+    }
+    if (!programDoc || !programDoc.fields) {
+        return { ok: false, statusCode: 404, error: 'Program tidak ditemukan.', code: 'PROGRAM_NOT_FOUND' };
+    }
+    if (fieldBool(programDoc.fields, 'aktif') === false) {
+        return { ok: false, statusCode: 409, error: 'Program sedang tidak tersedia.', code: 'PROGRAM_INACTIVE' };
+    }
+
+    const fields = programDoc.fields;
+    const kelasRegulerAktif = !(fields.kelasRegulerAktif && fields.kelasRegulerAktif.booleanValue === false);
+    const kelasPrivatAktif = !!(fields.kelasPrivatAktif && fields.kelasPrivatAktif.booleanValue === true);
+    if (normalizedKelas === 'privat' && !kelasPrivatAktif) {
+        return { ok: false, statusCode: 409, error: 'Kelas privat tidak tersedia untuk program ini.', code: 'KELAS_PRIVAT_INACTIVE' };
+    }
+    if (normalizedKelas === 'reguler' && !kelasRegulerAktif) {
+        return { ok: false, statusCode: 409, error: 'Kelas reguler tidak tersedia untuk program ini.', code: 'KELAS_REGULER_INACTIVE' };
+    }
+
+    const hargaNum = parsePrice(fieldString(fields, 'harga'));
+    const hargaPromoNum = parsePrice(fieldString(fields, 'hargaPromo'));
+    let base;
+    if (normalizedKelas === 'privat') {
+        const persen = Math.min(200, Math.max(0, fieldNumber(fields, 'persenPrivat') || 25));
+        const regulerBase = (hargaPromoNum > 0 && hargaNum > 0 && hargaPromoNum !== hargaNum)
+            ? hargaPromoNum
+            : (hargaPromoNum > 0 && hargaNum === 0 ? hargaPromoNum : hargaNum);
+        const privatNormal = Math.round(hargaNum * (1 + persen / 100));
+        const promoPrivat = parsePrice(fieldString(fields, 'hargaPromoPrivat'));
+        base = promoPrivat > 0 ? promoPrivat : (privatNormal > 0 ? privatNormal : regulerBase);
+    } else {
+        base = (hargaPromoNum > 0 && hargaNum > 0 && hargaPromoNum !== hargaNum)
+            ? hargaPromoNum
+            : (hargaPromoNum > 0 && hargaNum === 0 ? hargaPromoNum : hargaNum);
+    }
+    if (base <= 0) {
+        return { ok: false, statusCode: 422, error: 'Harga program belum diatur admin.', code: 'PROGRAM_PRICE_UNSET' };
+    }
+
+    let potongan = 0;
+    let usedReferral = '';
+    if (normalizedReferral) {
+        let refDoc = null;
+        try {
+            refDoc = await firestoreGetPublic(`projects/${PROJECT_ID}/databases/(default)/documents/referrals/${encodeURIComponent(normalizedReferral)}`);
+        } catch (e) {
+            return { ok: false, statusCode: 502, error: 'Gagal membaca kode referral.', code: 'REFERRAL_READ_FAILED' };
+        }
+        if (!refDoc || !refDoc.fields) {
+            return { ok: false, statusCode: 404, error: 'Kode referral tidak ditemukan.', code: 'REFERRAL_NOT_FOUND' };
+        }
+        if (refDoc.fields.active && refDoc.fields.active.booleanValue === false) {
+            return { ok: false, statusCode: 409, error: 'Kode referral sudah tidak aktif.', code: 'REFERRAL_INACTIVE' };
+        }
+        if (enforceReferralLimits && refDoc.fields.expiresAt && refDoc.fields.expiresAt.stringValue) {
+            const raw = String(refDoc.fields.expiresAt.stringValue).trim();
+            const d = new Date(raw);
+            if (!isNaN(d.getTime()) && d.getTime() <= Date.now()) {
+                return { ok: false, statusCode: 409, error: 'Kode referral sudah kedaluwarsa.', code: 'REFERRAL_EXPIRED' };
+            }
+        }
+        if (enforceReferralLimits) {
+            const maxUse = fieldNumber(refDoc.fields, 'maxUsage');
+            const used = fieldNumber(refDoc.fields, 'usageCount');
+            if (maxUse > 0 && used >= maxUse) {
+                return { ok: false, statusCode: 409, error: 'Kuota kode referral sudah habis.', code: 'REFERRAL_QUOTA_FULL' };
+            }
+        }
+        const refProgramId = fieldString(refDoc.fields, 'programId');
+        if (refProgramId && refProgramId !== normalizedProgramId) {
+            return { ok: false, statusCode: 409, error: 'Kode referral tidak berlaku untuk program ini.', code: 'REFERRAL_PROGRAM_MISMATCH' };
+        }
+        const type = fieldString(refDoc.fields, 'type') === 'flat' ? 'flat' : 'percent';
+        let value = fieldNumber(refDoc.fields, 'value');
+        if (type === 'percent') value = Math.min(100, Math.max(0, value));
+        if (value > 0) {
+            potongan = type === 'percent'
+                ? Math.min(base, Math.round(base * value / 100))
+                : Math.min(base, value);
+        }
+        usedReferral = normalizedReferral;
+    }
+
+    const grossAmount = Math.max(1, base - potongan);
+    return {
+        ok: true,
+        base,
+        potongan,
+        grossAmount,
+        programNama: fieldString(fields, 'nama') || 'Program Kursus',
+        kelas: normalizedKelas,
+        kodeReferral: usedReferral
+    };
+};
+
 // Increment referral usageCount using Firestore :commit transform (atomic)
 const incrementReferralCount = async (accessToken, code) => {
     if (!code) return false;
@@ -147,30 +317,32 @@ const buildPatchFields = ({ channelCode, acquirer, store, transactionId, settlem
 };
 
 // Tandai tracking + registrations lunas, increment referral sekali.
+// Semua write (tracking + registrations + increment referral) dikirim dalam
+// satu :commit atomik dengan precondition updateTime tracking. Ini mencegah
+// dua webhook/reconcile paralel menaikkan usageCount referral dua kali.
 const applyPaidStatus = async ({ accessToken, baseToken, patchFields }) => {
-    const trackingPath = `projects/${PROJECT_ID}/databases/(default)/documents/tracking/${encodeURIComponent(baseToken)}`;
+    const trackingFullName = `projects/${PROJECT_ID}/databases/(default)/documents/tracking/${encodeURIComponent(baseToken)}`;
+    const trackingPath = trackingFullName;
 
-    // Idempotensi: cek status SEBELUM menandai lunas. Notifikasi DOKU bisa
-    // terkirim lebih dari sekali; jangan sampai usageCount referral dobel.
-    let alreadyPaid = false;
-    try {
-        const cur = await firestoreGet(accessToken, trackingPath);
-        const curStatus = cur && cur.fields && cur.fields.statusPembayaran && cur.fields.statusPembayaran.stringValue;
-        alreadyPaid = String(curStatus || '') === 'Terverifikasi';
-    } catch (e) { /* anggap belum lunas; patch di bawah tetap idempoten */ }
+    const readTracking = async () => {
+        try { return await firestoreGet(accessToken, trackingPath); }
+        catch (e) { return null; }
+    };
 
-    // 1. Update tracking mirror (doc id = token dasar)
-    await firestorePatch(accessToken, trackingPath, patchFields)
-        .catch(e => console.error('DOKU: gagal update tracking:', e.message));
+    const cur = await readTracking();
+    if (!cur || !cur.fields) {
+        return { alreadyPaid: false, usedReferralCode: '', applied: false, reason: 'tracking-not-found' };
+    }
+    if (fieldString(cur.fields, 'statusPembayaran') === 'Terverifikasi') {
+        return { alreadyPaid: true, usedReferralCode: '', applied: false };
+    }
 
-    // 2. Registrations: doc id acak, cari berdasar field token; catat kode referral
     let usedReferralCode = '';
+    let regDocs = [];
+    const writes = [];
     try {
-        const docs = await findDocumentByField(accessToken, 'registrations', 'token', baseToken);
-        for (const docRef of docs) {
-            const rel = String(docRef.name).split('/documents/')[1];
-            await firestorePatch(accessToken, `projects/${PROJECT_ID}/databases/(default)/documents/${rel}`, patchFields)
-                .catch(e => console.error('DOKU: gagal update registrasi:', e.message));
+        regDocs = await findDocumentByField(accessToken, 'registrations', 'token', baseToken);
+        for (const docRef of regDocs) {
             const kdField = docRef.fields && docRef.fields.kodeReferral;
             const kdr = kdField && kdField.stringValue ? String(kdField.stringValue).trim() : '';
             if (kdr) usedReferralCode = kdr;
@@ -179,17 +351,59 @@ const applyPaidStatus = async ({ accessToken, baseToken, patchFields }) => {
         console.error('DOKU: gagal cari registrasi:', e.message);
     }
 
-    // 3. Increment usageCount di referrals HANYA sekali (atomic via transform)
-    if (!alreadyPaid && usedReferralCode) {
-        try {
-            await incrementReferralCount(accessToken, usedReferralCode);
-            console.log('DOKU: usageCount++ untuk kode %s', usedReferralCode);
-        } catch (e) {
-            console.error('DOKU: gagal increment referral:', e.message);
-        }
+    const fieldPaths = Object.keys(patchFields);
+    writes.push({
+        update: { name: cur.name || trackingFullName, fields: patchFields },
+        updateMask: { fieldPaths },
+        currentDocument: { updateTime: cur.updateTime }
+    });
+    for (const docRef of regDocs) {
+        writes.push({
+            update: { name: docRef.name, fields: patchFields },
+            updateMask: { fieldPaths }
+        });
     }
 
-    return { alreadyPaid, usedReferralCode };
+    if (usedReferralCode) {
+        writes.push({
+            transform: {
+                document: `projects/${PROJECT_ID}/databases/(default)/documents/referrals/${encodeURIComponent(usedReferralCode)}`,
+                fieldTransforms: [{ fieldPath: 'usageCount', increment: { integerValue: '1' } }]
+            }
+        });
+    }
+
+    const commit = async (batch) => fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents:commit`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ writes: batch })
+    });
+
+    let commitRes = await commit(writes);
+
+    if (!commitRes.ok) {
+        const after = await readTracking();
+        if (after && fieldString(after.fields, 'statusPembayaran') === 'Terverifikasi') {
+            return { alreadyPaid: true, usedReferralCode: '', applied: false };
+        }
+
+        // Jika increment referral gagal (mis. kode referral sudah dihapus),
+        // jangan gagalkan penandaan lunas: commit ulang tanpa transform referral.
+        if (usedReferralCode) {
+            const withoutReferral = writes.filter(w => !w.transform);
+            commitRes = await commit(withoutReferral);
+            if (commitRes.ok) {
+                console.error('DOKU: status lunas tersimpan, increment referral dilewati kode=%s', usedReferralCode);
+                return { alreadyPaid: false, usedReferralCode: '', applied: true, referralSkipped: true };
+            }
+        }
+
+        const detail = await commitRes.text().catch(() => '');
+        console.error('DOKU: commit status lunas gagal:', commitRes.status, detail.slice(0, 300));
+        throw new Error('Gagal menyimpan status pembayaran.');
+    }
+
+    return { alreadyPaid: false, usedReferralCode, applied: true };
 };
 
 // GET /orders/v1/status/{orderId}
@@ -257,6 +471,8 @@ module.exports = {
     b64u,
     b64uJson,
     safeEqual,
+    createRateLimiter,
+    getClientKey,
     getHeader,
     dokuSignature,
     getDokuConfig,
@@ -265,6 +481,13 @@ module.exports = {
     findDocumentByField,
     firestoreGet,
     firestoreGetPublic,
+    PROGRAM_ID_RE,
+    REFERRAL_RE,
+    parsePrice,
+    fieldString,
+    fieldBool,
+    fieldNumber,
+    calculateProgramPrice,
     incrementReferralCount,
     buildPatchFields,
     applyPaidStatus,

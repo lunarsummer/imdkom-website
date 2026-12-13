@@ -254,6 +254,7 @@
     ============================================================ -->
     <script type="module">
         import { auth, onAuthStateChanged, signOut, db, collection, getDocs, query, orderBy, where, deleteDoc, doc } from './assets/js/firebase.js';
+        import { escapeHtml } from './assets/js/utils.js';
 
         // ============================================================
         // MOBILE SIDEBAR
@@ -439,7 +440,7 @@
                         const hasPromo = item.hargaPromo && item.hargaPromo < item.harga;
                         // ⭐ Kirim filter ke form untuk redirect kembali
                         const returnFilter = filterSelect.value;
-                        const editUrl = `pricelist-form.html?id=${item.id}${returnFilter ? '&returnFilter=' + returnFilter : ''}`;
+                        const editUrl = `pricelist-form.html?id=${encodeURIComponent(item.id)}${returnFilter ? '&returnFilter=' + encodeURIComponent(returnFilter) : ''}`;
                         
                         html += `
                             <tr>

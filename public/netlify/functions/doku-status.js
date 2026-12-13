@@ -5,9 +5,15 @@
 //       DOKU_ENV = sandbox | production (default: sandbox)
 // ============================================================
 
-const { json, fetchDokuStatus } = require('../lib/doku-lib');
+const { json, fetchDokuStatus, createRateLimiter, getClientKey } = require('../lib/doku-lib');
+
+const statusLimiter = createRateLimiter({ max: 60, windowMs: 60000 });
 
 exports.handler = async function (event) {
+    if (!statusLimiter(getClientKey(event.headers || {}))) {
+        return json(429, { error: 'Terlalu banyak permintaan. Coba lagi sebentar.', code: 'RATE_LIMITED' });
+    }
+
     const params = event.queryStringParameters || {};
     // Pertahankan case asli: suffix invoice DOKU (base36) case-sensitive.
     const orderId = String(params.orderId || params.order_id || '').trim();

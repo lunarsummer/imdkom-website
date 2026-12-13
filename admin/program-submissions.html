@@ -414,6 +414,7 @@
         } from './assets/js/firebase.js';
         import { protectPage } from './assets/js/auth.js';
         import { optimizeCloudinaryUrl } from './assets/js/cloudinary.js';
+        import { safeHttpUrl } from './assets/js/utils.js';
 
         // MOBILE SIDEBAR
         const sidebar = document.getElementById('sidebar');
@@ -539,33 +540,33 @@
             if (sub.status === 'pending_review') {
                 actionButtons = `
                     <button class="review-btn inline-flex items-center gap-1 px-3 py-1.5 bg-brand hover:bg-brand-light text-white text-xs font-medium rounded-lg transition-colors"
-                            data-id="${sub.id}">
+                            data-id="${escapeHtml(sub.id)}">
                         <i data-lucide="eye" class="w-3.5 h-3.5"></i>
                         Review
                     </button>
                 `;
             } else if (sub.status === 'approved') {
                 actionButtons = `
-                    <a href="program-form.html?submissionId=${sub.id}" 
+                    <a href="program-form.html?submissionId=${escapeHtml(sub.id)}"
                        class="inline-flex items-center gap-1 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-lg transition-colors">
                         <i data-lucide="upload" class="w-3.5 h-3.5"></i>
                         Publish
                     </a>
                     <button class="review-btn inline-flex items-center gap-1 px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-medium rounded-lg transition-colors"
-                            data-id="${sub.id}">
+                            data-id="${escapeHtml(sub.id)}">
                         <i data-lucide="eye" class="w-3.5 h-3.5"></i>
                         Detail
                     </button>
                 `;
             } else if (sub.status === 'published') {
                 actionButtons = `
-                    <a href="../program-detail.html?id=${sub.programId || ''}" target="_blank"
+                    <a href="../program-detail.html?id=${escapeHtml(sub.programId || '')}" target="_blank"
                        class="inline-flex items-center gap-1 px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white text-xs font-medium rounded-lg transition-colors">
                         <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
                         Lihat
                     </a>
                     <button class="review-btn inline-flex items-center gap-1 px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-medium rounded-lg transition-colors"
-                            data-id="${sub.id}">
+                            data-id="${escapeHtml(sub.id)}">
                         <i data-lucide="eye" class="w-3.5 h-3.5"></i>
                         Detail
                     </button>
@@ -573,7 +574,7 @@
             } else if (sub.status === 'rejected') {
                 actionButtons = `
                     <button class="review-btn inline-flex items-center gap-1 px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-medium rounded-lg transition-colors"
-                            data-id="${sub.id}">
+                            data-id="${escapeHtml(sub.id)}">
                         <i data-lucide="eye" class="w-3.5 h-3.5"></i>
                         Detail
                     </button>
@@ -608,6 +609,7 @@
         // STATUS BADGE
         // ============================================================
         function getStatusBadge(status) {
+            const safeStatus = String(status || '');
             const map = {
                 'draft':          { label: 'Draft',    icon: 'edit-3' },
                 'pending_review': { label: 'Pending',  icon: 'clock' },
@@ -615,11 +617,11 @@
                 'rejected':       { label: 'Ditolak',  icon: 'x' },
                 'published':      { label: 'Tayang',   icon: 'check-circle' }
             };
-            const info = map[status] || { label: status, icon: 'circle' };
+            const info = map[safeStatus] || { label: safeStatus, icon: 'circle' };
             return `
-                <span class="status-badge status-${status}">
-                    <i data-lucide="${info.icon}" class="w-3 h-3"></i>
-                    ${info.label}
+                <span class="status-badge status-${escapeHtml(safeStatus)}">
+                    <i data-lucide="${escapeHtml(info.icon)}" class="w-3 h-3"></i>
+                    ${escapeHtml(info.label)}
                 </span>
             `;
         }
@@ -661,9 +663,10 @@
             const subtitle = document.getElementById('detailSubtitle');
             subtitle.textContent = `Oleh: ${sub.tentorNama || '-'}`;
 
-            const thumbUrl = sub.thumbnailUrl 
-                ? optimizeCloudinaryUrl(sub.thumbnailUrl, { width: 600, crop: 'fill' })
+            const thumbUrl = sub.thumbnailUrl
+                ? safeHttpUrl(optimizeCloudinaryUrl(sub.thumbnailUrl, { width: 600, crop: 'fill' }))
                 : '';
+            const modulUrl = sub.modulUrl ? safeHttpUrl(sub.modulUrl) : '';
             const tanggal = sub.submittedAt 
                 ? new Date(sub.submittedAt).toLocaleString('id-ID')
                 : '-';
@@ -686,7 +689,7 @@
             }
 
             // Modul PDF
-            const modulSection = sub.modulUrl ? `
+            const modulSection = modulUrl ? `
                 <div class="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-xl">
                     <div class="flex items-center justify-between gap-3">
                         <div class="flex items-center gap-3 min-w-0">
@@ -698,7 +701,7 @@
                                 <p class="text-xs text-gray-500">${sub.modulSize ? formatBytes(sub.modulSize) : '-'}</p>
                             </div>
                         </div>
-                        <a href="${sub.modulUrl}" target="_blank" download
+                        <a href="${escapeHtml(modulUrl)}" target="_blank" rel="noopener noreferrer" download
                            class="inline-flex items-center gap-1 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg transition-colors flex-shrink-0">
                             <i data-lucide="download" class="w-3.5 h-3.5"></i>
                             Download
@@ -710,7 +713,7 @@
             content.innerHTML = `
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        ${thumbUrl ? `<img src="${thumbUrl}" alt="Thumbnail" class="w-full rounded-xl border border-gray-200 object-cover" style="aspect-ratio: 4/5;" />` : '<div class="w-full rounded-xl bg-gray-100 flex items-center justify-center" style="aspect-ratio: 4/5;"><i data-lucide="image" class="w-12 h-12 text-gray-300"></i></div>'}
+                        ${thumbUrl ? `<img src="${escapeHtml(thumbUrl)}" alt="Thumbnail" class="w-full rounded-xl border border-gray-200 object-cover" style="aspect-ratio: 4/5;" />` : '<div class="w-full rounded-xl bg-gray-100 flex items-center justify-center" style="aspect-ratio: 4/5;"><i data-lucide="image" class="w-12 h-12 text-gray-300"></i></div>'}
                     </div>
                     <div>
                         <div class="flex items-center gap-2 mb-2">
@@ -810,7 +813,7 @@
                 console.log('✅ Submission approved:', sub.id);
 
                 // Redirect ke program-form dengan submissionId
-                window.location.href = `program-form.html?submissionId=${sub.id}`;
+                window.location.href = `program-form.html?submissionId=${encodeURIComponent(sub.id)}`;
 
             } catch (error) {
                 console.error('Error approving:', error);

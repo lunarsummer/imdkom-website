@@ -466,6 +466,7 @@
         } from './assets/js/firebase.js';
         import { protectPage } from './assets/js/auth.js';
         import { optimizeCloudinaryUrl } from './assets/js/cloudinary.js';
+        import { safeHttpUrl } from './assets/js/utils.js';
 
         // ============================================================
         // MOBILE SIDEBAR
@@ -629,6 +630,9 @@
             const createdAt = tentor.createdAt 
                 ? new Date(tentor.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
                 : '-';
+            const fotoUrl = tentor.foto
+                ? safeHttpUrl(optimizeCloudinaryUrl(tentor.foto, { width: 64, height: 64, crop: 'fill' }))
+                : '';
 
             const keahlian = Array.isArray(tentor.keahlian) ? tentor.keahlian : [];
             let keahlianHtml = '<span class="text-xs text-gray-400 italic">Belum diisi</span>';
@@ -647,25 +651,25 @@
             if (tentor.status === 'pending') {
                 actionButtons = `
                     <button class="acc-btn inline-flex items-center gap-1 px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white text-xs font-medium rounded-lg transition-colors"
-                            data-id="${tentor.id}" data-name="${escapeHtml(tentor.nama || '')}">
+                            data-id="${escapeHtml(tentor.id)}" data-name="${escapeHtml(tentor.nama || '')}">
                         <i data-lucide="check" class="w-3.5 h-3.5"></i> Acc
                     </button>
                     <button class="reject-btn inline-flex items-center gap-1 px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-medium rounded-lg border border-red-200 transition-colors"
-                            data-id="${tentor.id}" data-name="${escapeHtml(tentor.nama || '')}">
+                            data-id="${escapeHtml(tentor.id)}" data-name="${escapeHtml(tentor.nama || '')}">
                         <i data-lucide="x" class="w-3.5 h-3.5"></i> Tolak
                     </button>
                 `;
             } else if (tentor.status === 'active') {
                 actionButtons = `
                     <button class="reject-btn inline-flex items-center gap-1 px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-medium rounded-lg border border-red-200 transition-colors"
-                            data-id="${tentor.id}" data-name="${escapeHtml(tentor.nama || '')}">
+                            data-id="${escapeHtml(tentor.id)}" data-name="${escapeHtml(tentor.nama || '')}">
                         <i data-lucide="user-x" class="w-3.5 h-3.5"></i> Nonaktifkan
                     </button>
                 `;
             } else if (tentor.status === 'rejected') {
                 actionButtons = `
                     <button class="acc-btn inline-flex items-center gap-1 px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white text-xs font-medium rounded-lg transition-colors"
-                            data-id="${tentor.id}" data-name="${escapeHtml(tentor.nama || '')}">
+                            data-id="${escapeHtml(tentor.id)}" data-name="${escapeHtml(tentor.nama || '')}">
                         <i data-lucide="check" class="w-3.5 h-3.5"></i> Aktifkan
                     </button>
                 `;
@@ -675,8 +679,8 @@
                 <tr>
                     <td data-label="Nama">
                         <div class="flex items-center gap-2">
-                            ${tentor.foto 
-                                ? `<img src="${optimizeCloudinaryUrl(tentor.foto, { width: 64, height: 64, crop: 'fill' })}" class="w-8 h-8 rounded-full object-cover flex-shrink-0" alt="" />`
+                            ${fotoUrl
+                                ? `<img src="${escapeHtml(fotoUrl)}" class="w-8 h-8 rounded-full object-cover flex-shrink-0" alt="" />`
                                 : `<div class="w-8 h-8 rounded-full bg-brand/10 flex items-center justify-center flex-shrink-0">
                                      <i data-lucide="user" class="w-4 h-4 text-brand"></i>
                                    </div>`
@@ -699,11 +703,11 @@
                     <td data-label="Aksi">
                         <div class="flex flex-wrap gap-2">
                             <button class="detail-btn inline-flex items-center gap-1 px-3 py-1.5 bg-brand/10 hover:bg-brand/20 text-brand text-xs font-medium rounded-lg transition-colors"
-                                    data-id="${tentor.id}">
+                                    data-id="${escapeHtml(tentor.id)}">
                                 <i data-lucide="eye" class="w-3.5 h-3.5"></i> Detail
                             </button>
                             <button class="jadwal-btn inline-flex items-center gap-1 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded-lg transition-colors"
-                                    data-id="${tentor.id}" data-name="${escapeHtml(tentor.nama || '')}">
+                                    data-id="${escapeHtml(tentor.id)}" data-name="${escapeHtml(tentor.nama || '')}">
                                 <i data-lucide="calendar" class="w-3.5 h-3.5"></i> Jadwal
                             </button>
                             ${actionButtons}
@@ -714,12 +718,13 @@
         }
 
         function getStatusBadge(status) {
+            const safeStatus = String(status || '');
             const labels = { 'pending': 'Menunggu', 'active': 'Aktif', 'rejected': 'Ditolak' };
             const icons = { 'pending': 'clock', 'active': 'check-circle', 'rejected': 'x-circle' };
             return `
-                <span class="status-badge status-${status}">
-                    <i data-lucide="${icons[status] || 'circle'}" class="w-3 h-3"></i>
-                    ${labels[status] || status}
+                <span class="status-badge status-${escapeHtml(safeStatus)}">
+                    <i data-lucide="${escapeHtml(icons[safeStatus] || 'circle')}" class="w-3 h-3"></i>
+                    ${escapeHtml(labels[safeStatus] || safeStatus)}
                 </span>
             `;
         }
@@ -794,8 +799,11 @@
                   ).join('')}</div>`
                 : '<span class="text-sm text-gray-400 italic">Belum diisi</span>';
 
-            const avatarHtml = tentor.foto
-                ? `<img src="${optimizeCloudinaryUrl(tentor.foto, { width: 160, height: 160, crop: 'fill' })}" 
+            const avatarUrl = tentor.foto
+                ? safeHttpUrl(optimizeCloudinaryUrl(tentor.foto, { width: 160, height: 160, crop: 'fill' }))
+                : '';
+            const avatarHtml = avatarUrl
+                ? `<img src="${escapeHtml(avatarUrl)}"
                         class="w-20 h-20 rounded-full object-cover mx-auto mb-3 border-2 border-gray-200" alt="" />`
                 : `<div class="w-20 h-20 rounded-full bg-brand/10 flex items-center justify-center mx-auto mb-3">
                      <i data-lucide="user" class="w-10 h-10 text-brand"></i>
@@ -930,7 +938,7 @@
                     ` : ''}
                     <div>
                         <p class="text-xs text-gray-500">UID</p>
-                        <p class="text-xs font-mono text-gray-400 break-all">${tentor.id}</p>
+                        <p class="text-xs font-mono text-gray-400 break-all">${escapeHtml(tentor.id)}</p>
                     </div>
                 </div>
             `;

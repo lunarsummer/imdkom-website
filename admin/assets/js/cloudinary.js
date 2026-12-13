@@ -1,7 +1,9 @@
 // ============================================================
 // CLOUDINARY UPLOAD HELPER
-// IMDKOM — Reusable untuk admin, tentor, & halaman publik
+// IMDKOM �?" Reusable untuk admin, tentor, & halaman publik
 // ============================================================
+
+import { safeHttpUrl } from './utils.js';
 
 // ============================================================
 // ⚙️ KONFIGURASI
@@ -383,7 +385,7 @@ export function setupImageUploadField(config) {
             onSuccess: (url) => {
                 input.value = url;
                 if (previewImg) {
-                    previewImg.src = optimizeCloudinaryUrl(url, { width: previewWidth });
+                    previewImg.src = safeHttpUrl(optimizeCloudinaryUrl(url, { width: previewWidth }));
                 }
                 if (previewWrapper) previewWrapper.classList.remove('hidden');
                 if (removeBtn) removeBtn.classList.remove('hidden');
@@ -498,7 +500,7 @@ export function setExistingImagePreview(config, url) {
     const uploadText = document.getElementById(uploadTextId);
 
     if (input) input.value = url;
-    if (previewImg) previewImg.src = optimizeCloudinaryUrl(url, { width: previewWidth });
+    if (previewImg) previewImg.src = safeHttpUrl(optimizeCloudinaryUrl(url, { width: previewWidth }));
     if (previewWrapper) previewWrapper.classList.remove('hidden');
     if (removeBtn) removeBtn.classList.remove('hidden');
     if (uploadText) uploadText.textContent = 'Ganti Gambar';

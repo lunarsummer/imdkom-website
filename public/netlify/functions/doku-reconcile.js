@@ -16,8 +16,12 @@ const {
     PROJECT_ID,
     json,
     safeEqual,
+    createRateLimiter,
+    getClientKey,
     getAccessToken,
     firestoreGetPublic,
+    fieldString,
+    calculateProgramPrice,
     buildPatchFields,
     applyPaidStatus,
     fetchDokuStatus
@@ -26,14 +30,14 @@ const {
 const TOKEN_RE = /^IMDKOM-[A-Z]{10}$/;
 const ORDER_RE = /^IMDKOM-[A-Z]{10}[-~][A-Za-z0-9]{4,16}$/;
 const WA4_RE = /^\d{4}$/;
-
-const fieldString = (fields, key) => {
-    const f = fields && fields[key];
-    return f && f.stringValue !== undefined ? f.stringValue : '';
-};
+const reconcileLimiter = createRateLimiter({ max: 10, windowMs: 60000 });
 
 exports.handler = async function (event) {
     if (event.httpMethod !== 'POST') return json(405, { error: 'Method Not Allowed' });
+
+    if (!reconcileLimiter(getClientKey(event.headers || {}))) {
+        return json(429, { error: 'Terlalu banyak permintaan. Coba lagi sebentar.', code: 'RATE_LIMITED' });
+    }
 
     let body = {};
     try { body = JSON.parse(event.body || '{}'); } catch (e) {
@@ -97,6 +101,24 @@ exports.handler = async function (event) {
         return json(200, { paid: false, status: st.status });
     }
 
+    // Nominal dari DOKU harus sama persis dengan harga server. Jangan hanya
+    // percaya status SUCCESS jika invoice dibuat di luar alur checkout.
+    const price = await calculateProgramPrice({
+        programId: fieldString(tr, 'programId'),
+        kelas: fieldString(tr, 'kelas'),
+        kodeReferral: fieldString(tr, 'kodeReferral'),
+        enforceReferralLimits: false
+    });
+    if (!price.ok) {
+        console.error('Reconcile DOKU: harga server tidak bisa diverifikasi token=%s code=%s', token, price.code);
+        return json(409, { error: 'Harga pembayaran tidak dapat diverifikasi.' });
+    }
+    const paidAmount = Number(st.grossAmount);
+    if (!Number.isInteger(paidAmount) || paidAmount !== price.grossAmount) {
+        console.error('Reconcile DOKU: nominal tidak cocok token=%s paid=%s expected=%s', token, st.grossAmount, price.grossAmount);
+        return json(409, { error: 'Nominal pembayaran tidak sesuai.' });
+    }
+
     // ---------- 3. Tandai lunas (idempoten, sama seperti webhook) ----------
     const SA_RAW = process.env.FIREBASE_SERVICE_ACCOUNT;
     if (!SA_RAW) return json(500, { error: 'FIREBASE_SERVICE_ACCOUNT belum diset.' });
@@ -123,7 +145,16 @@ exports.handler = async function (event) {
 
     const patchFields = buildPatchFields({ channelCode, acquirer, store, transactionId, settlementTime });
     patchFields.reconcileConfirmedAt = { stringValue: patchFields.updatedAt.stringValue };
-    const applied = await applyPaidStatus({ accessToken, baseToken: token, patchFields });
+    let applied;
+    try {
+        applied = await applyPaidStatus({ accessToken, baseToken: token, patchFields });
+    } catch (e) {
+        console.error('Reconcile DOKU: gagal menandai lunas token=%s:', token, e.message);
+        return json(502, { error: 'Gagal menyimpan status pembayaran.' });
+    }
+    if (applied.reason === 'tracking-not-found') {
+        return json(404, { error: 'Token tidak ditemukan.' });
+    }
 
     console.log('Reconcile DOKU: token=%s orderId=%s status=SUCCESS alreadyPaid=%s reconcileConfirmedAt=%s', token, orderId, applied.alreadyPaid, patchFields.reconcileConfirmedAt.stringValue);
 

@@ -17,12 +17,6 @@
         return isSignedIn() && getUserData().role == 'admin';
       }
 
-      // ⭐ Support multiple status: active, aktif, approved
-      function isActive() {
-        return isSignedIn() && 
-              getUserData().status in ['active', 'aktif', 'approved'];
-      }
-
       function isTentor() {
         return isSignedIn() && 
               getUserData().role == 'tentor' && 
@@ -36,11 +30,31 @@
         // User bisa baca dokumennya sendiri, admin bisa baca semua
         allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
 
-        // Registrasi tentor baru (status harus 'pending')
+        // Registrasi tentor baru (status harus 'pending', field dibatasi)
         allow create: if isSignedIn() &&
                         request.auth.uid == uid &&
                         request.resource.data.role == 'tentor' &&
-                        request.resource.data.status == 'pending';
+                        request.resource.data.status == 'pending' &&
+                        request.resource.data.keys().hasOnly(['uid','email','nama','whatsapp','keahlian','role','status','foto','bio','createdAt','updatedAt']) &&
+                        request.resource.data.uid == request.auth.uid &&
+                        request.resource.data.email is string &&
+                        request.resource.data.email.size() <= 100 &&
+                        request.resource.data.nama is string &&
+                        request.resource.data.nama.size() >= 2 &&
+                        request.resource.data.nama.size() <= 100 &&
+                        request.resource.data.whatsapp is string &&
+                        request.resource.data.whatsapp.size() <= 20 &&
+                        request.resource.data.keahlian is list &&
+                        request.resource.data.keahlian.size() <= 20 &&
+                        request.resource.data.foto is string &&
+                        request.resource.data.foto.size() <= 500 &&
+                        !request.resource.data.foto.matches('.*[<>"].*') &&
+                        request.resource.data.bio is string &&
+                        request.resource.data.bio.size() <= 500 &&
+                        request.resource.data.createdAt is string &&
+                        request.resource.data.createdAt.size() <= 40 &&
+                        request.resource.data.updatedAt is string &&
+                        request.resource.data.updatedAt.size() <= 40;
 
         // User bisa update profil sendiri (kecuali role & status)
         // Admin bisa update semua (termasuk approve/reject)
@@ -48,7 +62,8 @@
                         (isSignedIn() &&
                           request.auth.uid == uid &&
                           request.resource.data.role == resource.data.role &&
-                          request.resource.data.status == resource.data.status);
+                          request.resource.data.status == resource.data.status &&
+                          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nama','whatsapp','keahlian','foto','bio','updatedAt']));
 
         // Hanya admin yang bisa hapus user
         allow delete: if isAdmin();
@@ -166,6 +181,31 @@
       // PROGRAM SUBMISSIONS (Usulan program dari tentor)
       // ============================================================
       match /programSubmissions/{id} {
+        function validSubmissionContent(d) {
+          return d.judul is string
+            && d.judul.size() >= 1 && d.judul.size() <= 100
+            && d.deskripsi is string
+            && d.deskripsi.size() >= 1 && d.deskripsi.size() <= 5000
+            && d.deskripsiSingkat is string
+            && d.deskripsiSingkat.size() >= 1 && d.deskripsiSingkat.size() <= 200
+            && d.materi is list && d.materi.size() <= 50
+            && d.benefit is list && d.benefit.size() <= 50
+            && d.level is string && d.level.size() <= 20
+            && d.thumbnailUrl is string
+            && d.thumbnailUrl.size() <= 500
+            && !d.thumbnailUrl.matches('.*[<>"].*')
+            && (d.thumbnailUrl.size() == 0 || d.thumbnailUrl.matches('^https://.*'))
+            && d.modulUrl is string
+            && d.modulUrl.size() <= 500
+            && !d.modulUrl.matches('.*[<>"].*')
+            && (d.modulUrl.size() == 0 || d.modulUrl.matches('^https://.*'))
+            && d.modulFileName is string
+            && d.modulFileName.size() <= 200
+            && !d.modulFileName.matches('.*[<>].*')
+            && d.modulSize is int
+            && d.modulSize >= 0 && d.modulSize <= 52428800;
+        }
+
         // Tentor bisa baca usulan miliknya sendiri, admin bisa baca semua
         allow read: if isSignedIn() &&
                       (resource.data.tentorId == request.auth.uid || isAdmin());
@@ -173,15 +213,28 @@
         // Tentor bisa buat usulan dengan status draft/pending_review
         allow create: if isTentor() &&
                         request.resource.data.tentorId == request.auth.uid &&
-                        request.resource.data.status in ['draft', 'pending_review'];
+                        request.resource.data.status in ['draft', 'pending_review'] &&
+                        request.resource.data.keys().hasOnly(['tentorId','tentorNama','judul','deskripsi','deskripsiSingkat','materi','benefit','level','thumbnailUrl','modulUrl','modulFileName','modulSize','status','createdAt','updatedAt']) &&
+                        request.resource.data.tentorNama is string &&
+                        request.resource.data.tentorNama.size() <= 100 &&
+                        request.resource.data.createdAt is string &&
+                        request.resource.data.createdAt.size() <= 40 &&
+                        request.resource.data.updatedAt is string &&
+                        request.resource.data.updatedAt.size() <= 40 &&
+                        validSubmissionContent(request.resource.data);
 
-        // Tentor bisa update usulan sendiri (yang masih draft/rejected)
-        // tentorId tidak boleh diubah
-        // Admin bisa update semua (untuk approve/reject)
+        // Tentor bisa update usulan sendiri (yang masih draft/rejected),
+        // tapi hanya field konten dan status draft/pending_review.
+        // Admin bisa update semua (untuk approve/reject/publish).
         allow update: if (isTentor() &&
                           resource.data.tentorId == request.auth.uid &&
                           request.resource.data.tentorId == resource.data.tentorId &&
-                          resource.data.status in ['draft', 'rejected']) ||
+                          resource.data.status in ['draft', 'rejected'] &&
+                          request.resource.data.status in ['draft', 'pending_review'] &&
+                          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['judul','deskripsi','deskripsiSingkat','materi','benefit','level','thumbnailUrl','modulUrl','modulFileName','modulSize','status','updatedAt']) &&
+                          request.resource.data.updatedAt is string &&
+                          request.resource.data.updatedAt.size() <= 40 &&
+                          validSubmissionContent(request.resource.data)) ||
                         isAdmin();
 
         // Tentor bisa hapus usulan sendiri (draft/rejected), admin bisa hapus semua
@@ -252,9 +305,10 @@
             && d.token is string
             && d.token.matches('^IMDKOM-[A-Z]{10}$')
             && d.programId is string
-            && d.programId.size() >= 6 && d.programId.size() <= 64
+            && d.programId.matches('^[A-Za-z0-9_-]{6,64}$')
             && d.programNama is string
             && d.programNama.size() <= 100
+            && d.programNama == get(/databases/$(database)/documents/programs/$(d.programId)).data.nama
             && d.nama is string
             && d.nama.size() >= 2 && d.nama.size() <= 25
             && !d.nama.matches('.*[<>].*')
@@ -301,8 +355,8 @@
       }
 
       match /registrations/{id} {
-        // Form publik (tanpa login) bisa membuat pendaftaran,
-        // TANPA bisa menentukan status/nominal sembarangan.
+        // Form publik (tanpa login) bisa membuat pendaftaran dengan status
+        // terkunci. Nominal wajib divalidasi ulang di server DOKU.
         allow create: if isValidRegistration();
 
         // Admin yang bisa membaca / memverifikasi / menghapus data pendaftaran
@@ -323,19 +377,22 @@
                        && request.resource.data.token.matches('^IMDKOM-[A-Z]{10}$')
                        && request.resource.data.jadwalTerbit == false
                        && request.resource.data.keys().hasOnly(['token','programId','nama','programNama','kelas','statusPembayaran','statusVerifikasiData','jadwalTerbit','jadwal','wa4hash','nominalPembayaran','hargaSebelumDiskon','potonganReferral','metodePembayaran','kodeReferral','updatedAt'])
-                       && request.resource.data.nama is string
-                       && request.resource.data.nama.size() <= 25
-                       && !request.resource.data.nama.matches('.*[<>].*')
+                       && request.resource.data.programId is string
+                       && request.resource.data.programId.matches('^[A-Za-z0-9_-]{6,64}$')
                        && request.resource.data.programNama is string
                        && request.resource.data.programNama.size() <= 100
                        && !request.resource.data.programNama.matches('.*[<>].*')
+                       && request.resource.data.programNama == get(/databases/$(database)/documents/programs/$(request.resource.data.programId)).data.nama
+                       && request.resource.data.kelas in ['reguler', 'privat']
+                       && request.resource.data.statusPembayaran == 'Menunggu'
+                       && request.resource.data.statusVerifikasiData == 'Menunggu'
+                       && request.resource.data.nama is string
+                       && request.resource.data.nama.size() <= 25
+                       && !request.resource.data.nama.matches('.*[<>].*')
                        && (!request.resource.data.keys().hasAny(['nominalPembayaran']) || (request.resource.data.nominalPembayaran is string && request.resource.data.nominalPembayaran.size() <= 30 && !request.resource.data.nominalPembayaran.matches('.*[<>].*')))
                        && (!request.resource.data.keys().hasAny(['metodePembayaran']) || (request.resource.data.metodePembayaran is string && request.resource.data.metodePembayaran.size() <= 30))
                        && (!request.resource.data.keys().hasAny(['kodeReferral']) || (request.resource.data.kodeReferral is string && request.resource.data.kodeReferral.size() <= 40))
                        && (!request.resource.data.keys().hasAny(['wa4hash']) || (request.resource.data.wa4hash is string && request.resource.data.wa4hash.size() <= 128))
-                       && (!request.resource.data.keys().hasAny(['kelas']) || (request.resource.data.kelas is string && request.resource.data.kelas.size() <= 10))
-                       && (!request.resource.data.keys().hasAny(['statusPembayaran']) || (request.resource.data.statusPembayaran is string && request.resource.data.statusPembayaran.size() <= 30))
-                       && (!request.resource.data.keys().hasAny(['statusVerifikasiData']) || (request.resource.data.statusVerifikasiData is string && request.resource.data.statusVerifikasiData.size() <= 30))
                        && (!request.resource.data.keys().hasAny(['updatedAt']) || (request.resource.data.updatedAt is string && request.resource.data.updatedAt.size() <= 40));
 
         // Admin yang memperbarui status verifikasi / jadwal

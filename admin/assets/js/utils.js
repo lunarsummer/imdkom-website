@@ -65,7 +65,27 @@ export function formatDate(timestamp) {
  */
 export function escapeHtml(text) {
     if (!text) return '';
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
+    return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+/**
+ * Normalisasi URL agar hanya http/https yang boleh dipakai di src/href.
+ * URL relatif di-resolve ke origin saat ini; skema berbahaya (javascript:,
+ * data:, dll) menghasilkan string kosong.
+ */
+export function safeHttpUrl(value) {
+    const raw = String(value == null ? '' : value).trim();
+    if (!raw) return '';
+    try {
+        const url = new URL(raw, window.location.origin);
+        if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
+        return url.href;
+    } catch (e) {
+        return '';
+    }
 }

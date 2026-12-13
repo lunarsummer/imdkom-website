@@ -7,10 +7,9 @@
 // "Menunggu" (user kembali / refresh sebelum menyelesaikan pembayaran).
 //
 // Verifikasi: token + 4 digit terakhir WhatsApp (wa4) — sama seperti
-// login di halaman tracking. Harga TIDAK dihitung ulang: pendaftaran
-// sudah memiliki nominal yang disepakati saat daftar (tracking doc).
-// Resume memakai PERSIS nominalPembayaran dari doc — tidak peduli
-// kuota referral, status aktif, atau harga program berubah setelahnya.
+// login di halaman tracking. Harga SELALU dihitung ulang di server dari
+// program + referral di Firestore. Nominal yang ditulis client ke doc
+// tracking TIDAK dipercaya (cegah invoice nominal palsu).
 //
 // Env:  DOKU_CLIENT_ID / DOKU_SECRET_KEY / DOKU_ENV
 //       URL / SITE_URL = base URL situs (opsional, default https://imdkomyogyakarta.netlify.app;
@@ -18,6 +17,7 @@
 // ============================================================
 
 const crypto = require('crypto');
+const { calculateProgramPrice, safeEqual, createRateLimiter, getClientKey } = require('../lib/doku-lib');
 
 const json = (statusCode, body) => ({
     statusCode,
@@ -30,12 +30,7 @@ const FIRESTORE = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/da
 
 const TOKEN_RE = /^IMDKOM-[A-Z]{10}$/;
 const WA4_RE = /^[0-9]{4}$/;
-
-const parsePrice = (v) => {
-    const digits = String(v == null ? '' : v).replace(/[^0-9]/g, '');
-    const n = parseInt(digits, 10);
-    return Number.isFinite(n) ? n : 0;
-};
+const resumeLimiter = createRateLimiter({ max: 20, windowMs: 60000 });
 
 const firestoreGet = async (path) => {
     const res = await fetch(`${FIRESTORE}/${path}`);
@@ -57,6 +52,10 @@ const dokuSignature = (clientId, secretKey, requestId, timestamp, target, digest
 
 exports.handler = async function (event) {
     if (event.httpMethod !== 'POST') return json(405, { error: 'Method Not Allowed' });
+
+    if (!resumeLimiter(getClientKey(event.headers || {}))) {
+        return json(429, { error: 'Terlalu banyak permintaan. Coba lagi sebentar.', code: 'RATE_LIMITED' });
+    }
 
     const CLIENT_ID = process.env.DOKU_CLIENT_ID || '';
     const SECRET_KEY = process.env.DOKU_SECRET_KEY || '';
@@ -103,7 +102,7 @@ exports.handler = async function (event) {
     }
     const tr = trDoc.fields;
     const wa4HashServer = crypto.createHash('sha256').update('imdkom-wa:' + wa4).digest('hex');
-    if (!fieldString(tr, 'wa4hash') || wa4HashServer !== fieldString(tr, 'wa4hash')) {
+    if (!fieldString(tr, 'wa4hash') || !safeEqual(wa4HashServer, fieldString(tr, 'wa4hash'))) {
         // Respons sama seperti token/WA salah agar tidak membocorkan info
         return json(403, { error: '4 digit terakhir WhatsApp tidak cocok.' });
     }
@@ -111,16 +110,20 @@ exports.handler = async function (event) {
         return json(409, { error: 'Pembayaran untuk token ini sudah terverifikasi. Tidak perlu membayar lagi.' });
     }
 
-    const programNama = (fieldString(tr, 'programNama').trim() || 'Program Kursus').slice(0, 50);
     const namaPeserta = (fieldString(tr, 'nama').trim() || 'Peserta').replace(/[^\p{L} .'-]/gu, '').slice(0, 50).trim() || 'Peserta';
 
-    // ---------- 2. Baca nominal yang disepakati saat pendaftaran (WAJIB ada) ----------
-    const storedNominal = parsePrice(fieldString(tr, 'nominalPembayaran'));
-    if (storedNominal <= 0) {
-        return json(409, { error: 'Data pembayaran tidak sesuai. Silakan hubungi admin via WhatsApp untuk menyelesaikan pembayaran.' });
+    // ---------- 2. Hitung ulang harga dari program + referral (WAJIB) ----------
+    const price = await calculateProgramPrice({
+        programId: fieldString(tr, 'programId'),
+        kelas: fieldString(tr, 'kelas'),
+        kodeReferral: fieldString(tr, 'kodeReferral')
+    });
+    if (!price.ok) {
+        return json(price.statusCode || 409, { error: price.error, code: price.code });
     }
 
-    const grossAmount = storedNominal;
+    const grossAmount = price.grossAmount;
+    const programNama = price.programNama.slice(0, 50);
 
     // ---------- 3. Buat checkout baru (invoice: token-suffix; base token TIDAK berubah) ----------
     const suffix = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);

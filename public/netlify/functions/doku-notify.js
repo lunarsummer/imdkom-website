@@ -19,11 +19,15 @@
 
 const crypto = require('crypto');
 const {
+    PROJECT_ID,
     json,
     safeEqual,
     getHeader,
     dokuSignature,
     getAccessToken,
+    firestoreGetPublic,
+    fieldString,
+    calculateProgramPrice,
     buildPatchFields,
     applyPaidStatus
 } = require('../lib/doku-lib');
@@ -60,9 +64,24 @@ exports.handler = async function (event) {
         console.warn('Notify DOKU: header Signature tidak ada.');
         return json(403, { error: 'Signature tidak ada.' });
     }
+    if (!reqClientId) {
+        console.warn('Notify DOKU: header Client-Id tidak ada.');
+        return json(403, { error: 'Client-Id tidak ada.' });
+    }
+    if (!safeEqual(reqClientId, CLIENT_ID)) {
+        console.warn('Notify DOKU: Client-Id tidak cocok.');
+        return json(403, { error: 'Client-Id tidak valid.' });
+    }
+
+    const maxAgeSec = Number(process.env.DOKU_WEBHOOK_MAX_AGE_SECONDS || 600);
+    const reqTime = Date.parse(reqTimestamp);
+    if (!Number.isFinite(reqTime) || !Number.isFinite(maxAgeSec) || maxAgeSec < 0 || Math.abs(Date.now() - reqTime) > maxAgeSec * 1000) {
+        console.warn('Notify DOKU: Request-Timestamp tidak valid/kedaluwarsa:', reqTimestamp);
+        return json(403, { error: 'Request-Timestamp tidak valid atau kedaluwarsa.' });
+    }
 
     const expected = dokuSignature(
-        reqClientId || CLIENT_ID,
+        reqClientId,
         SECRET_KEY,
         reqId,
         reqTimestamp,
@@ -78,13 +97,19 @@ exports.handler = async function (event) {
     const status = String((body.transaction && body.transaction.status) || '').toUpperCase();
 
     // invoice_number = token dasar + "-" + suffix; token dasar untuk tracking/registrations.
-    const baseMatch = orderId.match(/^IMDKOM-[A-Z]{10}/);
-    const baseToken = baseMatch ? baseMatch[0] : '';
+    const baseMatch = orderId.match(/^(IMDKOM-[A-Z]{10})[-~][A-Za-z0-9]{4,32}$/);
+    const baseToken = baseMatch ? baseMatch[1] : '';
 
     console.log('Notify DOKU: invoice=%s baseToken=%s status=%s', orderId, baseToken || '(invalid)', status);
     if (!baseToken) {
         console.error('Notify DOKU: invoice_number bukan format IMDKOM valid:', orderId);
         return json(400, { error: 'invoice_number tidak dikenali.' });
+    }
+
+    const currency = String((body.order && body.order.currency) || '').trim().toUpperCase();
+    if (currency !== 'IDR') {
+        console.error('Notify DOKU: currency tidak valid token=%s currency=%s', baseToken, currency || '(kosong)');
+        return json(400, { error: 'Currency pembayaran tidak sesuai.' });
     }
 
     // Checkout: hanyalah SUCCESS yang menandakan lunas. FAILED diabaikan
@@ -93,7 +118,48 @@ exports.handler = async function (event) {
         return json(200, { received: true, status });
     }
 
-    // ---------- 2. Tandai dokumen jika lunas ----------
+    // ---------- 2. Validasi nominal terhadap harga server ----------
+    const trackingPath = `projects/${PROJECT_ID}/databases/(default)/documents/tracking/${encodeURIComponent(baseToken)}`;
+    let trDoc;
+    try {
+        trDoc = await firestoreGetPublic(trackingPath);
+    } catch (e) {
+        return json(502, { error: 'Gagal membaca data pendaftaran.' });
+    }
+    if (!trDoc || !trDoc.fields) {
+        console.error('Notify DOKU: tracking tidak ditemukan:', baseToken);
+        return json(404, { error: 'Data pendaftaran tidak ditemukan.' });
+    }
+
+    const paidAmountRaw = body.order && body.order.amount;
+    if (paidAmountRaw !== undefined && paidAmountRaw !== null && paidAmountRaw !== '') {
+        const paidAmount = Number(paidAmountRaw);
+        if (!Number.isInteger(paidAmount)) {
+            console.error('Notify DOKU: nominal bukan integer token=%s paid=%s', baseToken, paidAmountRaw);
+            return json(400, { error: 'Nominal pembayaran tidak valid.' });
+        }
+        const price = await calculateProgramPrice({
+            programId: fieldString(trDoc.fields, 'programId'),
+            kelas: fieldString(trDoc.fields, 'kelas'),
+            kodeReferral: fieldString(trDoc.fields, 'kodeReferral'),
+            // Jangan tolak pembayaran sah hanya karena kuota/expiry referral
+            // berubah setelah invoice dibuat.
+            enforceReferralLimits: false
+        });
+        if (!price.ok) {
+            console.error('Notify DOKU: harga server tidak bisa diverifikasi token=%s code=%s', baseToken, price.code);
+            return json(409, { error: 'Harga pembayaran tidak dapat diverifikasi.' });
+        }
+        if (paidAmount !== price.grossAmount) {
+            console.error('Notify DOKU: nominal tidak cocok token=%s paid=%s expected=%s', baseToken, paidAmountRaw, price.grossAmount);
+            return json(400, { error: 'Nominal pembayaran tidak sesuai.' });
+        }
+    } else {
+        console.error('Notify DOKU: payload tanpa order.amount token=%s; tolak (fail-closed).', baseToken);
+        return json(400, { error: 'Nominal pembayaran tidak ada.' });
+    }
+
+    // ---------- 3. Tandai dokumen jika lunas ----------
     const SA_RAW = process.env.FIREBASE_SERVICE_ACCOUNT;
     if (!SA_RAW) {
         return json(200, { received: true, warning: 'FIREBASE_SERVICE_ACCOUNT belum diset — status tidak diverifikasi otomatis.' });
@@ -120,7 +186,16 @@ exports.handler = async function (event) {
 
     const patchFields = buildPatchFields({ channelCode, acquirer, store, transactionId, settlementTime });
     patchFields.webhookConfirmedAt = { stringValue: patchFields.updatedAt.stringValue };
-    const applied = await applyPaidStatus({ accessToken, baseToken, patchFields });
+    let applied;
+    try {
+        applied = await applyPaidStatus({ accessToken, baseToken, patchFields });
+    } catch (e) {
+        console.error('Notify DOKU: gagal menandai lunas token=%s:', baseToken, e.message);
+        return json(500, { error: 'Gagal menyimpan status pembayaran.' });
+    }
+    if (applied.reason === 'tracking-not-found') {
+        return json(404, { error: 'Data pendaftaran tidak ditemukan.' });
+    }
     console.log('Notify DOKU: webhookConfirmedAt=%s token=%s alreadyPaid=%s', patchFields.webhookConfirmedAt.stringValue, baseToken, applied.alreadyPaid);
 
     return json(200, { received: true, status: 'paid' });
