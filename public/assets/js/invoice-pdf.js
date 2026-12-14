@@ -14,8 +14,6 @@ const INK = [13, 13, 13];
 const MUTED = [100, 116, 139];
 const LINE = [226, 232, 240];
 const SOFT = [248, 250, 252];
-const GREEN = [4, 120, 87];
-const GREEN_SOFT = [236, 253, 245];
 const WHITE = [255, 255, 255];
 
 function digits(value) {
@@ -125,6 +123,50 @@ function normalizeInvoiceData(raw) {
     };
 }
 
+function loadWatermarkDataUrl() {
+    return new Promise(function (resolve) {
+        const image = new Image();
+        image.decoding = 'async';
+        image.onload = function () {
+            try {
+                const width = image.naturalWidth || image.width || 833;
+                const height = image.naturalHeight || image.height || 467;
+                const base = document.createElement('canvas');
+                base.width = Math.max(1, Math.round(width * 2));
+                base.height = Math.max(1, Math.round(height * 2));
+                const baseCtx = base.getContext('2d');
+                baseCtx.drawImage(image, 0, 0, base.width, base.height);
+                baseCtx.globalCompositeOperation = 'source-in';
+                baseCtx.fillStyle = '#94a3b8';
+                baseCtx.fillRect(0, 0, base.width, base.height);
+
+                const canvas = document.createElement('canvas');
+                canvas.width = base.width;
+                canvas.height = base.height;
+                const ctx = canvas.getContext('2d');
+                ctx.globalAlpha = 0.06;
+                ctx.drawImage(base, 0, 0);
+                resolve(canvas.toDataURL('image/png'));
+            } catch (err) {
+                resolve('');
+            }
+        };
+        image.onerror = function () {
+            resolve('');
+        };
+        image.src = '/assets/images/logo/imd.svg';
+    });
+}
+
+function drawWatermark(doc, watermark) {
+    if (!watermark) return;
+    const width = 95;
+    const height = width * (467 / 833);
+    const x = (210 - width) / 2;
+    const y = 185;
+    doc.addImage(watermark, 'PNG', x, y, width, height);
+}
+
 function drawLine(doc, y, x1, x2) {
     doc.setDrawColor(LINE[0], LINE[1], LINE[2]);
     doc.setLineWidth(0.3);
@@ -138,7 +180,7 @@ function drawLabel(doc, value, x, y, align) {
     doc.text(String(value || '').toUpperCase(), x, y, align ? { align: align } : undefined);
 }
 
-function drawInvoice(doc, data) {
+function drawInvoice(doc, data, watermark) {
     const W = 210;
     const M = 16;
     const CW = W - M * 2;
@@ -149,6 +191,8 @@ function drawInvoice(doc, data) {
         author: COMPANY.name,
         creator: 'IMDKOM Yogyakarta'
     });
+
+    drawWatermark(doc, watermark);
 
     let y = M;
     doc.setFont('helvetica', 'bold');
@@ -168,22 +212,9 @@ function drawInvoice(doc, data) {
     doc.text('WA ' + COMPANY.phone + '  |  ' + COMPANY.email, W - M, y + 7.4, { align: 'right' });
     doc.text(COMPANY.website + '  |  ' + COMPANY.instagram, W - M, y + 10.6, { align: 'right' });
 
-    const badgeW = 27;
-    const badgeH = 8;
-    const badgeX = W - M - badgeW;
-    const badgeY = y + 17;
-    doc.setFillColor(GREEN_SOFT[0], GREEN_SOFT[1], GREEN_SOFT[2]);
-    doc.setDrawColor(GREEN[0], GREEN[1], GREEN[2]);
-    doc.setLineWidth(0.35);
-    doc.roundedRect(badgeX, badgeY, badgeW, badgeH, 4, 4, 'FD');
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9);
-    doc.setTextColor(GREEN[0], GREEN[1], GREEN[2]);
-    doc.text('LUNAS', badgeX + badgeW / 2, badgeY + 5.2, { align: 'center' });
+    drawLine(doc, y + 18, M, W - M);
 
-    drawLine(doc, y + 25, M, W - M);
-
-    y = 50;
+    y = 44;
     const metaX = W - M;
     drawLabel(doc, 'No. Invoice', metaX, y, 'right');
     doc.setFont('helvetica', 'bold');
@@ -210,10 +241,10 @@ function drawInvoice(doc, data) {
     doc.setTextColor(MUTED[0], MUTED[1], MUTED[2]);
     doc.text('Token: ' + data.token, M, y + 17.5);
 
-    drawLine(doc, 72, M, W - M);
+    drawLine(doc, 66, M, W - M);
 
     const tableX = M;
-    const tableY = 79;
+    const tableY = 73;
     const descWidth = 92;
     const priceX = M + 116;
     const discountX = M + 148;
@@ -303,7 +334,7 @@ function drawInvoice(doc, data) {
         infoRowY += Math.max(5.5, lines.length * 4.2 + 1.5);
     });
 
-    drawLabel(doc, 'Catatan', M, 174);
+    drawLabel(doc, 'Catatan', M, 162);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
     doc.setTextColor(INK[0], INK[1], INK[2]);
@@ -312,7 +343,7 @@ function drawInvoice(doc, data) {
         + 'Dokumen diterbitkan secara elektronik dan tidak memerlukan tanda tangan basah.',
         CW
     );
-    doc.text(note, M, 180);
+    doc.text(note, M, 168);
 
     drawLine(doc, 270, M, W - M);
     doc.setFont('helvetica', 'bold');
@@ -334,6 +365,7 @@ export async function downloadInvoicePdf(raw) {
     }
     const data = normalizeInvoiceData(raw);
     const doc = new JsPDFCtor({ unit: 'mm', format: 'a4', orientation: 'portrait' });
-    drawInvoice(doc, data);
+    const watermark = await loadWatermarkDataUrl();
+    drawInvoice(doc, data, watermark);
     doc.save('invoice-' + data.token + '.pdf');
 }
