@@ -69,3 +69,15 @@ export function escapeHtml(text) {
     div.textContent = text;
     return div.innerHTML;
 }
+
+export function safeHttpUrl(value) {
+    const raw = String(value == null ? '' : value).trim();
+    if (!raw) return '';
+    try {
+        const url = new URL(raw, window.location.origin);
+        if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
+        return url.href;
+    } catch (e) {
+        return '';
+    }
+}

@@ -755,6 +755,59 @@
             padding: 0.22rem 0; text-decoration: none; transition: color 0.2s ease;
         }
         .footer-pricelist-link:hover { color: #0059ff; }
+
+        .g-review-see-all {
+            display: inline-flex; align-items: center; gap: 0.4rem;
+            margin-top: 0.5rem; padding: 0.35rem 0.1rem;
+            color: #0059ff; font-size: 0.875rem; font-weight: 600;
+            text-decoration: none; border-bottom: 1px solid transparent;
+        }
+        .g-review-see-all:hover { border-bottom-color: #0059ff; }
+        .g-review-see-all:focus-visible { outline: 2px solid #0059ff; outline-offset: 2px; border-radius: 4px; }
+        .g-review-link-icon {
+            width: 14px; height: 14px; fill: none; stroke: currentColor;
+            stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+        }
+        .g-review-grid { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+        @media (min-width: 640px) { .g-review-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem; } }
+        @media (min-width: 1024px) { .g-review-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; } }
+        @media (min-width: 1280px) { .g-review-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+        .g-review-card {
+            min-width: 0; padding: 1.1rem 1.1rem 1.2rem;
+            background: #fff; border: 1px solid #dadce0; border-radius: 12px;
+            box-shadow: 0 1px 2px rgba(60, 64, 67, 0.06);
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .g-review-card:hover { border-color: #bdc1c6; box-shadow: 0 4px 12px rgba(60, 64, 67, 0.12); }
+        .g-review-top { display: flex; align-items: flex-start; gap: 0.75rem; }
+        .g-review-avatar {
+            width: 40px; height: 40px; flex-shrink: 0;
+            border-radius: 50%; object-fit: cover; background: #f1f3f4;
+        }
+        .g-review-byline { min-width: 0; flex: 1; display: grid; gap: 0.1rem; }
+        .g-review-name {
+            display: inline-flex; align-items: center; min-height: 44px;
+            color: #202124; font-size: 0.875rem; font-weight: 600;
+            line-height: 1.3; text-decoration: none; overflow-wrap: anywhere;
+        }
+        a.g-review-name:hover { text-decoration: underline; text-underline-offset: 2px; }
+        .g-review-name:focus-visible { outline: 2px solid #0059ff; outline-offset: 2px; border-radius: 3px; }
+        .g-review-date { color: #5f6368; font-size: 0.75rem; line-height: 1.3; }
+        .g-review-stars { display: inline-flex; gap: 1px; margin-top: 0.15rem; color: #dadce0; }
+        .g-review-star { width: 15px; height: 15px; fill: currentColor; }
+        .g-review-star.is-active { color: #fbbc04; }
+        .g-review-badge {
+            width: 24px; height: 24px; flex-shrink: 0;
+            display: grid; place-items: center;
+            border: 1px solid #e0e0e0; border-radius: 50%;
+            background: #fff; color: #4285f4; font-size: 0.7rem; font-weight: 800;
+        }
+        .g-review-text {
+            margin-top: 0.9rem; color: #3c4043;
+            font-size: 0.875rem; line-height: 1.65;
+            text-wrap: pretty; white-space: pre-line; overflow-wrap: anywhere;
+        }
+        @media (prefers-reduced-motion: reduce) { .g-review-card { transition: none; } }
     </style>
 </head>
 <body class="font-sans bg-white">
@@ -1064,10 +1117,14 @@
     <section class="py-14 sm:py-16 md:py-20 bg-[#fafafa] border-t border-[#efefef]" id="testimonialsSection" style="display:none;">
         <div class="container mx-auto px-4">
             <div class="text-center mb-10">
-                <h2 class="section-title ant reveal-item">Kata Mereka <span class="accent">Tentang IMDKOM</span></h2>
-                <p class="section-sub reveal-item" style="margin-left:auto; margin-right:auto;">Testimoni nyata dari alumni kursus dan pelanggan service kami.</p>
+                <h2 class="section-title ant reveal-item">Kata Mereka <span class="accent">di Google</span></h2>
+                <p class="section-sub reveal-item" style="margin-left:auto; margin-right:auto;">Ulasan asli pelanggan IMDKOM di Google Maps.</p>
+                <a class="g-review-see-all" href="https://www.google.com/maps/place/IMDKOM/@-7.7438866,110.3872805,17z/data=!4m8!3m7!1s0x2e7a5905503766d5:0xc5aa511276816c15!8m2!3d-7.7438919!4d110.3898554!9m1!1b1!16s%2Fg%2F11b61ryh77?entry=ttu&amp;hl=id" target="_blank" rel="noopener noreferrer">
+                    Lihat di Google Maps
+                    <svg class="g-review-link-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17L17 7M9 7h8v8"></path></svg>
+                </a>
             </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 lg:gap-6 reveal-stagger" id="testimonialsContainer"></div>
+            <div class="g-review-grid reveal-stagger" id="testimonialsContainer"></div>
         </div>
     </section>
 

@@ -4,8 +4,9 @@
 // ============================================================
 
 import { db, collection, getDocs, query, where, orderBy, limit, getDoc, doc } from './firebase.js';
-import { truncateText, formatRupiah, escapeHtml } from './utils.js';
+import { truncateText, formatRupiah, escapeHtml, safeHttpUrl } from './utils.js';
 import { optimizeCloudinaryUrl } from './cloudinary.js';
+import { generateAvatar } from './placeholder.js';
 import { openWhatsAppProgram, openWhatsAppService, openWhatsAppGeneric } from './whatsapp.js';
 
 // ============================================================
@@ -323,50 +324,115 @@ export async function loadServicePreview() {
     }
 }
 
-// ============================================================
-// LOAD TESTIMONIALS
-// ============================================================
+function formatRelativeDate(value) {
+    if (!value) return '';
+    const date = new Date(value);
+    const time = date.getTime();
+    if (Number.isNaN(time)) return '';
+
+    const diff = Date.now() - time;
+    if (diff < 0) return '';
+    if (diff < 60000) return 'baru saja';
+
+    const rtf = new Intl.RelativeTimeFormat('id', { numeric: 'auto' });
+    const minutes = Math.floor(diff / 60000);
+    if (minutes < 60) return rtf.format(-minutes, 'minute');
+
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return rtf.format(-hours, 'hour');
+
+    const days = Math.floor(hours / 24);
+    if (days < 7) return rtf.format(-days, 'day');
+    if (days < 30) return rtf.format(-Math.floor(days / 7), 'week');
+    if (days < 365) return rtf.format(-Math.floor(days / 30), 'month');
+    return rtf.format(-Math.floor(days / 365), 'year');
+}
+
+function renderStars(rating) {
+    const value = Math.max(0, Math.min(5, Number(rating) || 0));
+    const stars = Array.from({ length: 5 }, (_, index) => `
+        <svg class="g-review-star${index < value ? ' is-active' : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M12 2.6l2.9 6.1 6.7.9-4.9 4.7 1.2 6.7L12 17.8 6.1 21l1.2-6.7L2.4 9.6l6.7-.9z"></path>
+        </svg>
+    `).join('');
+    return `<span class="g-review-stars" aria-label="${value} dari 5 bintang">${stars}</span>`;
+}
+
+function reviewAvatar(data) {
+    if (!data.foto) return generateAvatar(data.nama || '?');
+    if (/^https?:\/\//i.test(data.foto)) return safeHttpUrl(data.foto) || generateAvatar(data.nama || '?');
+    return optimizeCloudinaryUrl(data.foto, { width: 96, height: 96, crop: 'fill' }) || generateAvatar(data.nama || '?');
+}
+
+function reviewTimestamp(review) {
+    const ts = Number(review.timestamp);
+    if (Number.isFinite(ts) && ts > 0) return ts;
+    const date = new Date(review.tanggal || review.createdAt || 0).getTime();
+    return Number.isFinite(date) ? date : 0;
+}
+
 export async function loadTestimonials() {
     const section = document.getElementById('testimonialsSection');
     const container = document.getElementById('testimonialsContainer');
     if (!section || !container) return;
 
     try {
-        const q = query(
-            collection(db, 'testimonials'),
-            where('aktif', '==', true),
-            orderBy('order', 'asc')
-        );
+        const q = query(collection(db, 'testimonials'), where('aktif', '==', true));
         const snapshot = await getDocs(q);
-        
-        if (snapshot.empty) {
+        const reviews = [];
+
+        snapshot.forEach((docSnap) => {
+            const data = docSnap.data();
+            if (String(data.sumber || '').toLowerCase() !== 'google') return;
+            reviews.push({ id: docSnap.id, ...data });
+        });
+
+        reviews.sort((a, b) => {
+            const ratingDiff = (Number(b.rating) || 0) - (Number(a.rating) || 0);
+            if (ratingDiff !== 0) return ratingDiff;
+            const timeDiff = reviewTimestamp(b) - reviewTimestamp(a);
+            if (timeDiff !== 0) return timeDiff;
+            return (Number(a.order) || 0) - (Number(b.order) || 0);
+        });
+
+        const selected = reviews.slice(0, 7);
+        if (!selected.length) {
             section.style.display = 'none';
             return;
         }
 
         section.style.display = 'block';
-        let html = '';
-        snapshot.forEach((docSnap) => {
-            const data = docSnap.data();
-            const avatarUrl = data.foto
-                ? optimizeCloudinaryUrl(data.foto, { width: 200, height: 200, crop: 'fill' })
-                : 'assets/images/testimonials/default-avatar.jpg';
-            
-            html += `
-                <div class="bg-white border border-gray-200 rounded-lg p-6">
-                    <div class="flex items-center gap-3 mb-3">
-                        <img src="${avatarUrl}" alt="${escapeHtml(data.nama || '')}" 
-                             class="w-12 h-12 rounded-full object-cover" loading="lazy" />
-                        <div>
-                            <h6 class="font-semibold text-gray-800">${escapeHtml(data.nama || 'Anonim')}</h6>
-                            ${data.program ? `<p class="text-sm text-gray-500">${escapeHtml(data.program)}</p>` : ''}
+        container.innerHTML = selected.map((review) => {
+            const nama = review.nama || 'Anonim';
+            const teks = String(review.teks || '').trim();
+            const relativeDate = formatRelativeDate(review.tanggal || review.createdAt);
+            const dateTime = String(review.tanggal || review.createdAt || '').slice(0, 10);
+            const profileUrl = safeHttpUrl(review.ulasanUrl);
+            const nameMarkup = profileUrl
+                ? `<a class="g-review-name" href="${escapeHtml(profileUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Lihat ulasan ${escapeHtml(nama)} di Google">${escapeHtml(nama)}</a>`
+                : `<span class="g-review-name">${escapeHtml(nama)}</span>`;
+
+            return `
+                <article class="g-review-card">
+                    <div class="g-review-top">
+                        <img class="g-review-avatar" src="${escapeHtml(reviewAvatar(review))}" alt="" loading="lazy" referrerpolicy="no-referrer" data-avatar-name="${escapeHtml(nama)}" />
+                        <div class="g-review-byline">
+                            ${nameMarkup}
+                            ${relativeDate && dateTime ? `<time class="g-review-date" datetime="${escapeHtml(dateTime)}">${escapeHtml(relativeDate)}</time>` : ''}
+                            ${renderStars(review.rating)}
                         </div>
+                        <span class="g-review-badge" aria-hidden="true">G</span>
                     </div>
-                    <p class="text-gray-600">"${escapeHtml(data.teks || '')}"</p>
-                </div>
+                    <p class="g-review-text">${escapeHtml(teks)}</p>
+                </article>
             `;
+        }).join('');
+
+        container.querySelectorAll('.g-review-avatar').forEach((img) => {
+            img.addEventListener('error', () => {
+                img.src = generateAvatar(img.dataset.avatarName || '?');
+            }, { once: true });
         });
-        container.innerHTML = html;
     } catch (error) {
         console.error('Error loading testimonials:', error);
         section.style.display = 'none';
