@@ -129,24 +129,30 @@ function loadWatermarkDataUrl() {
         image.decoding = 'async';
         image.onload = function () {
             try {
-                const width = image.naturalWidth || image.width || 833;
-                const height = image.naturalHeight || image.height || 467;
+                const rawWidth = image.naturalWidth || image.width || 833;
+                const rawHeight = image.naturalHeight || image.height || 467;
+                const scale = Math.min(1, 700 / rawWidth);
+                const width = Math.max(1, Math.round(rawWidth * scale));
+                const height = Math.max(1, Math.round(rawHeight * scale));
+
                 const base = document.createElement('canvas');
-                base.width = Math.max(1, Math.round(width * 2));
-                base.height = Math.max(1, Math.round(height * 2));
+                base.width = width;
+                base.height = height;
                 const baseCtx = base.getContext('2d');
-                baseCtx.drawImage(image, 0, 0, base.width, base.height);
+                baseCtx.drawImage(image, 0, 0, width, height);
                 baseCtx.globalCompositeOperation = 'source-in';
                 baseCtx.fillStyle = '#94a3b8';
-                baseCtx.fillRect(0, 0, base.width, base.height);
+                baseCtx.fillRect(0, 0, width, height);
 
                 const canvas = document.createElement('canvas');
-                canvas.width = base.width;
-                canvas.height = base.height;
+                canvas.width = width;
+                canvas.height = height;
                 const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, width, height);
                 ctx.globalAlpha = 0.06;
                 ctx.drawImage(base, 0, 0);
-                resolve(canvas.toDataURL('image/png'));
+                resolve(canvas.toDataURL('image/jpeg', 0.8));
             } catch (err) {
                 resolve('');
             }
@@ -164,7 +170,7 @@ function drawWatermark(doc, watermark) {
     const height = width * (467 / 833);
     const x = (210 - width) / 2;
     const y = 185;
-    doc.addImage(watermark, 'PNG', x, y, width, height);
+    doc.addImage(watermark, 'JPEG', x, y, width, height);
 }
 
 function drawLine(doc, y, x1, x2) {
