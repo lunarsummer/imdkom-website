@@ -498,6 +498,7 @@
             display: flex;
             flex-direction: column;
             height: 100%;
+            position: relative;
         }
         .program-card:hover { transform: translateY(-4px); border-color: #0d0d0d; box-shadow: 0 18px 40px rgba(13, 13, 13, 0.10); }
         .program-image-wrapper {
@@ -563,6 +564,44 @@
             transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
         }
         .program-btn-ghost:hover { background: #0d0d0d; border-color: #0d0d0d; color: #ffffff; }
+
+        .program-card-actions {
+            display: flex;
+            gap: 0.35rem;
+            align-items: stretch;
+        }
+        .program-card-actions > * { min-width: 0; }
+        .program-card-actions .program-btn-primary,
+        .program-card-actions .program-btn-ghost {
+            font-size: clamp(0.58rem, 2.5vw, 0.66rem);
+            padding: 0.5rem 0.28rem;
+            white-space: nowrap;
+        }
+        .program-btn-icon {
+            flex: 0 0 2rem;
+            width: 2rem;
+            min-height: 2rem;
+            padding: 0;
+        }
+        .program-btn-icon svg { width: 0.9rem; height: 0.9rem; }
+
+        @media (max-width: 639px) {
+            .program-card-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .program-card-actions .program-btn-icon {
+                position: absolute;
+                top: 0.6rem;
+                right: 0.6rem;
+                z-index: 3;
+                width: 2.25rem;
+                height: 2.25rem;
+                min-height: 2.25rem;
+                background: rgba(255, 255, 255, 0.94);
+                backdrop-filter: blur(8px);
+                -webkit-backdrop-filter: blur(8px);
+            }
+            .program-card-actions .program-btn-primary,
+            .program-card-actions .program-btn-ghost { min-height: 2.25rem; }
+        }
 
         /* ============================================================
            WHY IMDKOM (tiles)

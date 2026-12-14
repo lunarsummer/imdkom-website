@@ -71,22 +71,27 @@ function attachShareHandler(container) {
             e.preventDefault();
             e.stopPropagation();
 
-            const programId = this.dataset.programId;
-            const programName = this.dataset.programName;
-            const programDesc = this.dataset.programDesc;
+            const kind = this.dataset.shareKind || 'program';
+            const id = this.dataset.shareId || this.dataset.programId;
+            if (!id) return;
 
-            const baseUrl = window.location.origin + window.location.pathname.replace(/\/[^\/]*$/, '/');
-            const shareUrl = `${baseUrl}/program-detail?id=${programId}`;
+            const name = this.dataset.shareName || this.dataset.programName || 'Program';
+            const desc = this.dataset.shareDesc || this.dataset.programDesc || '';
+            const isService = kind === 'service';
+            const path = isService ? '/service-detail' : '/program-detail';
+            const shareUrl = new URL(path, window.location.origin);
+            shareUrl.searchParams.set('id', id);
+            const shareUrlText = shareUrl.toString();
 
-            const shareTitle = programName;
-            const shareText = `Program Kursus IMDKOM: ${programName}`;
+            const shareTitle = name;
+            const shareText = `${isService ? 'Layanan Service' : 'Program Kursus'} IMDKOM: ${name}`;
 
             if (navigator.share) {
                 try {
                     await navigator.share({
                         title: shareTitle,
                         text: shareText,
-                        url: shareUrl
+                        url: shareUrlText
                     });
                     return;
                 } catch (err) {
@@ -95,11 +100,28 @@ function attachShareHandler(container) {
                 }
             }
 
-            const waText = `*${shareTitle}*\n\n${programDesc}\n\nDetail: ${shareUrl}`;
+            const waText = `*${shareTitle}*\n\n${desc}\n\nDetail: ${shareUrlText}`;
             const waUrl = `https://wa.me/?text=${encodeURIComponent(waText)}`;
             window.open(waUrl, '_blank', 'noopener,noreferrer');
         });
     });
+}
+
+const SERVICE_PRICELIST_URLS = {
+    'service laptop': '/service-laptop',
+    'laptop': '/service-laptop',
+    'service pc': '/service-pc',
+    'pc': '/service-pc',
+    'service printer': '/service-printer',
+    'printer': '/service-printer',
+    'service panggil': '/service-panggil',
+    'panggil': '/service-panggil',
+    'sparepart': '/sparepart'
+};
+
+function getServicePricelistUrl(kategori) {
+    const key = String(kategori || '').trim().toLowerCase();
+    return SERVICE_PRICELIST_URLS[key] || '/service';
 }
 
 // ============================================================
@@ -167,16 +189,20 @@ export async function loadCoursePreview() {
             <div class="mt-2">
                 ${renderHarga(data, { size: 'md' })}
             </div>
-            <div class="mt-3 flex gap-1.5">
-                <a href="/program-detail?id=${docSnap.id}" class="program-btn-primary" style="flex:1">
-                    <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-                    Lihat Detail
+            <div class="program-card-actions mt-3">
+                <a href="/program-detail?id=${docSnap.id}" class="program-btn-ghost" style="flex:1">
+                    Detail
                 </a>
-                <button class="share-program-btn program-btn-ghost" style="flex:none"
-                        data-program-id="${docSnap.id}"
-                        data-program-name="${escapeHtml(data.nama || 'Program')}"
-                        data-program-desc="${escapeHtml(truncateText(data.deskripsiSingkat || data.deskripsi || '', 100))}"
-                        title="Bagikan">
+                <a href="/register?program=${encodeURIComponent(docSnap.id)}" class="program-btn-primary" style="flex:1">
+                    Daftar
+                </a>
+                <button class="share-program-btn program-btn-ghost program-btn-icon" style="flex:none"
+                        data-share-kind="program"
+                        data-share-id="${docSnap.id}"
+                        data-share-name="${escapeHtml(data.nama || 'Program')}"
+                        data-share-desc="${escapeHtml(truncateText(data.deskripsiSingkat || data.deskripsi || '', 100))}"
+                        title="Bagikan ${escapeHtml(data.nama || 'Program')}"
+                        aria-label="Bagikan ${escapeHtml(data.nama || 'Program')}">
                     <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
                 </button>
             </div>
@@ -186,6 +212,7 @@ export async function loadCoursePreview() {
         });
         container.innerHTML = html;
         attachShareHandler(container);
+        if (typeof lucide !== 'undefined') lucide.createIcons();
     } catch (error) {
         console.error('Error loading courses:', error);
         container.innerHTML = `
@@ -233,6 +260,7 @@ export async function loadServicePreview() {
             
             // ⭐ Homepage card → /service-detail?id=xxx
             const targetUrl = `/service-detail?id=${docSnap.id}`;
+            const pricelistUrl = getServicePricelistUrl(data.kategori);
             
             html += `
     <div class="program-card">
@@ -260,15 +288,21 @@ export async function loadServicePreview() {
                 <p class="text-xs text-gray-500 mt-2">Mulai dari</p>
                 <p class="text-sm font-bold text-[#0d0d0d]">${formatRupiah(data.hargaMulai)}</p>
             ` : ''}
-            <div class="mt-3 flex gap-1.5">
+            <div class="program-card-actions mt-3">
                 <a href="${targetUrl}" class="program-btn-primary" style="flex:1">
-                    <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-                    Lihat Detail
+                    Detail
                 </a>
-                <button class="wa-service-btn program-btn-ghost" style="flex:none"
-                        data-service="${serviceName}"
-                        title="Tanya via WhatsApp">
-                    <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+                <a href="${pricelistUrl}" class="program-btn-ghost" style="flex:1">
+                    Pricelist
+                </a>
+                <button class="share-program-btn program-btn-ghost program-btn-icon" style="flex:none"
+                        data-share-kind="service"
+                        data-share-id="${docSnap.id}"
+                        data-share-name="${serviceName}"
+                        data-share-desc="${escapeHtml(truncateText(data.deskripsi || '', 100))}"
+                        title="Bagikan ${serviceName}"
+                        aria-label="Bagikan ${serviceName}">
+                    <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
                 </button>
             </div>
         </div>
@@ -276,13 +310,9 @@ export async function loadServicePreview() {
 `;
         });
         container.innerHTML = html;
+        attachShareHandler(container);
+        if (typeof lucide !== 'undefined') lucide.createIcons();
 
-        container.querySelectorAll('.wa-service-btn').forEach(btn => {
-            btn.addEventListener('click', (e) => {
-                openWhatsAppService(btn.dataset.service);
-            });
-        });
-        
     } catch (error) {
         console.error('Error loading services:', error);
         container.innerHTML = `
