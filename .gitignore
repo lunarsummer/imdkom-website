@@ -37,3 +37,6 @@ build/
 # Temporary files
 *.tmp
 *.bak
+
+# Remotion video project (lokal, tidak ikut commit/deploy)
+remotion/
