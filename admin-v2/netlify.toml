@@ -6,6 +6,18 @@
   NODE_VERSION = "22"
 
 [[redirects]]
+  from = "http://admin-imdkomyogyakarta.netlify.app/*"
+  to = "https://admin.imdkomputer.com/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "https://admin-imdkomyogyakarta.netlify.app/*"
+  to = "https://admin.imdkomputer.com/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200

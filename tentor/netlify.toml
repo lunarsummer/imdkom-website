@@ -3,6 +3,18 @@
   publish = "."
 
 [[redirects]]
+  from = "http://tentor-imdkomyogyakarta.netlify.app/*"
+  to = "https://tentor.imdkomputer.com/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "https://tentor-imdkomyogyakarta.netlify.app/*"
+  to = "https://tentor.imdkomputer.com/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200

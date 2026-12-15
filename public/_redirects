@@ -1,4 +1,8 @@
 # Netlify redirects — Opsi A (clean URL)
+# 0. 301 domain lama netlify.app -> domain baru
+http://imdkomyogyakarta.netlify.app/*  https://imdkomputer.com/:splat  301!
+https://imdkomyogyakarta.netlify.app/* https://imdkomputer.com/:splat  301!
+
 # 1. 301 .html -> clean URL
 /index.html            /                    301
 /kursus.html           /kursus              301
