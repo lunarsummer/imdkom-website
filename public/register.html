@@ -304,13 +304,188 @@
 
         .receipt-web { font-family: 'Inter', sans-serif; font-size: 0.75rem; color: #6b7280; text-align: center; padding: 0.55rem 1rem 0.75rem; margin: 0; text-wrap: pretty; }
 
-        .reg-howto { margin-top: 1.1rem; border-top: 1px solid var(--reg-line); padding-top: 0.9rem; }
-        .reg-howto-title { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #6b7280; margin: 0 0 0.65rem; }
-        .reg-howto-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem 0.9rem; }
-        .reg-howto-list li { display: flex; gap: 0.5rem; font-size: 0.72rem; line-height: 1.35; color: #4b5563; }
-        .reg-howto-list strong { color: #0d0d0d; font-weight: 700; }
-        .reg-howto-num { flex-shrink: 0; width: 1.25rem; height: 1.25rem; border-radius: 999px; background: #eef3ff; color: #0059ff; font-size: 0.68rem; font-weight: 800; display: grid; place-items: center; }
-        @media (min-width: 640px) { .reg-howto-list { grid-template-columns: repeat(4, 1fr); } }
+        .reg-howto-trigger {
+            width: 100%;
+            min-height: 44px;
+            display: flex;
+            align-items: center;
+            gap: 0.7rem;
+            margin-top: 1rem;
+            padding: 0.9rem 0 0;
+            border: 0;
+            border-top: 1px solid var(--reg-line);
+            background: transparent;
+            color: var(--reg-muted);
+            text-align: left;
+            cursor: pointer;
+        }
+        .reg-howto-trigger:hover .reg-howto-trigger-text strong { color: #0059ff; }
+        .reg-howto-trigger-icon { flex-shrink: 0; color: #0059ff; }
+        .reg-howto-trigger-text { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
+        .reg-howto-trigger-text strong { color: var(--reg-ink); font-size: 0.83rem; font-weight: 800; transition: color 0.2s ease; }
+        .reg-howto-trigger-text span { font-size: 0.75rem; color: #6b7280; }
+        .reg-howto-trigger-arrow { margin-left: auto; flex-shrink: 0; color: #9ca3af; }
+
+        .reg-intro {
+            width: 100%;
+            max-width: none;
+            height: 100%;
+            max-height: none;
+            margin: 0;
+            padding: 1rem;
+            border: 0;
+            background: transparent;
+            color: var(--reg-ink);
+        }
+        .reg-intro[open] { display: grid; place-items: center; }
+        .reg-intro::backdrop { background: rgba(13, 13, 13, 0.58); backdrop-filter: blur(3px); }
+        .reg-intro-shell {
+            width: min(100%, 34rem);
+            max-height: min(92vh, 42rem);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background: #ffffff;
+            border: 1px solid #e3e6eb;
+            border-radius: 1.25rem;
+            box-shadow: 0 24px 70px rgba(13, 13, 13, 0.22);
+            animation: regIntroIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+        @keyframes regIntroIn {
+            from { opacity: 0; transform: translateY(12px) scale(0.985); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .reg-intro-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 1.2rem 1.25rem 0.85rem;
+        }
+        .reg-intro-title {
+            margin: 0;
+            font-size: 1.12rem;
+            line-height: 1.2;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+        }
+        .reg-intro-title:focus, .reg-intro-slide-title:focus { outline: none; }
+        .reg-intro-close {
+            width: 44px;
+            height: 44px;
+            flex-shrink: 0;
+            display: grid;
+            place-items: center;
+            margin: -0.35rem -0.35rem 0 0;
+            border: 1px solid #e3e6eb;
+            border-radius: 0.7rem;
+            background: #f7f7f5;
+            color: #4b5563;
+            cursor: pointer;
+            transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+        }
+        .reg-intro-close:hover { background: #ffffff; border-color: #c9ced6; color: #0d0d0d; }
+        .reg-intro-body { min-height: 18rem; overflow-y: auto; padding: 0.35rem 1.25rem 1rem; }
+        .reg-intro-slide[hidden] { display: none; }
+        .reg-intro-icon {
+            width: 2.5rem;
+            height: 2.5rem;
+            display: grid;
+            place-items: center;
+            margin-bottom: 0.85rem;
+            border-radius: 0.8rem;
+            background: #eef3ff;
+            color: #0059ff;
+        }
+        .reg-intro-slide-title {
+            margin: 0;
+            font-family: 'Anton', 'Poppins', sans-serif;
+            font-size: 1.5rem;
+            line-height: 1.08;
+            letter-spacing: 0.02em;
+            text-transform: uppercase;
+            outline: none;
+            text-wrap: balance;
+        }
+        .reg-intro-lead {
+            margin: 0.6rem 0 0;
+            max-width: 34ch;
+            font-size: 0.9rem;
+            line-height: 1.55;
+            color: #4b5563;
+            text-wrap: pretty;
+        }
+        .reg-intro-list {
+            list-style: none;
+            display: grid;
+            gap: 0.55rem;
+            margin: 0.9rem 0 0;
+            padding: 0;
+        }
+        .reg-intro-list li {
+            position: relative;
+            padding-left: 1.1rem;
+            font-size: 0.83rem;
+            line-height: 1.5;
+            color: #374151;
+            text-wrap: pretty;
+        }
+        .reg-intro-list li::before {
+            content: "";
+            position: absolute;
+            top: 0.55em;
+            left: 0;
+            width: 0.4rem;
+            height: 0.4rem;
+            border-radius: 999px;
+            background: #0059ff;
+        }
+        .reg-intro-foot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 0.9rem 1.25rem 1.15rem;
+            border-top: 1px solid #eef0f3;
+            background: #fbfbf8;
+        }
+        .reg-intro-dots { display: flex; gap: 0.3rem; margin-bottom: 0.35rem; }
+        .reg-intro-dot {
+            width: 0.35rem;
+            height: 0.35rem;
+            border-radius: 999px;
+            background: #d7dbe2;
+            transition: width 0.2s ease, background 0.2s ease;
+        }
+        .reg-intro-dot.is-active { width: 1.1rem; background: #0059ff; }
+        .reg-intro-step { margin: 0; font-size: 0.72rem; font-weight: 700; color: #6b7280; }
+        .reg-intro-actions { display: flex; align-items: center; gap: 0.5rem; }
+        .reg-intro-btn {
+            min-height: 44px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 0.75rem;
+            padding: 0.72rem 1.05rem;
+            border: 1px solid transparent;
+            font-size: 0.84rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+        }
+        .reg-intro-btn-primary { min-width: 7rem; background: #0059ff; color: #ffffff; }
+        .reg-intro-btn-primary:hover { background: #0040c0; transform: translateY(-1px); }
+        .reg-intro-btn-ghost { background: #ffffff; border-color: #d7dbe2; color: #374151; }
+        .reg-intro-btn-ghost:hover { background: #f7f7f5; }
+        @media (max-width: 519px) {
+            .reg-intro-foot { flex-direction: column; align-items: stretch; }
+            .reg-intro-actions { display: flex; }
+            .reg-intro-btn-primary { flex: 1; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .reg-intro-shell { animation: none; }
+            .reg-intro-dot, .reg-intro-btn { transition: none; }
+        }
 
         .reg-steps { scroll-margin-top: 1rem; }
         .reg-steps-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; }
@@ -369,15 +544,14 @@
             <h1 class="reg-title ant">Daftar Program <span class="accent">Kursus</span></h1>
             <p class="text-sm text-gray-500">Isi data berikut untuk mendaftarkan diri. Anda tidak perlu membuat akun. Kolom bertanda <span class="text-red-700" aria-hidden="true">*</span> wajib&nbsp;diisi.</p>
             <div id="regProgramInfo" class="reg-info-box mt-3"></div>
-            <div class="reg-howto" aria-label="Cara daftar">
-                <p class="reg-howto-title">Cara daftar</p>
-                <ol class="reg-howto-list">
-                    <li><span class="reg-howto-num" aria-hidden="true">1</span><span><strong>Isi data</strong><br />Identitas, alamat, program</span></li>
-                    <li><span class="reg-howto-num" aria-hidden="true">2</span><span><strong>Bayar</strong><br />Aman via DOKU</span></li>
-                    <li><span class="reg-howto-num" aria-hidden="true">3</span><span><strong>Terverifikasi</strong><br />Otomatis, tanpa konfirmasi manual</span></li>
-                    <li><span class="reg-howto-num" aria-hidden="true">4</span><span><strong>Invoice &amp; token</strong><br />Cek jadwal di /tracking</span></li>
-                </ol>
-            </div>
+            <button type="button" id="regIntroOpen" class="reg-howto-trigger" aria-haspopup="dialog" aria-controls="regIntroDialog">
+                <i data-lucide="circle-help" class="w-5 h-5 reg-howto-trigger-icon" aria-hidden="true"></i>
+                <span class="reg-howto-trigger-text">
+                    <strong>Cara daftar</strong>
+                    <span>Panduan 4 langkah sebelum mengisi formulir</span>
+                </span>
+                <i data-lucide="arrow-right" class="w-4 h-4 reg-howto-trigger-arrow" aria-hidden="true"></i>
+            </button>
         </div>
 
         <form id="regForm" class="space-y-6">
@@ -686,6 +860,86 @@
         </div>
     </main>
 
+    <dialog id="regIntroDialog" class="reg-intro" aria-labelledby="regIntroTitle">
+        <div class="reg-intro-shell">
+            <header class="reg-intro-head">
+                <h2 class="reg-intro-title" id="regIntroTitle" tabindex="-1">Panduan Pendaftaran</h2>
+                <button type="button" id="regIntroClose" class="reg-intro-close" aria-label="Tutup panduan">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="w-4 h-4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                </button>
+            </header>
+
+            <div class="reg-intro-body">
+                <section class="reg-intro-slide" data-intro-slide="1">
+                    <span class="reg-intro-icon" aria-hidden="true">
+                        <i data-lucide="user" class="w-5 h-5"></i>
+                    </span>
+                    <h3 class="reg-intro-slide-title" data-intro-title tabindex="-1">Daftar tanpa akun</h3>
+                    <p class="reg-intro-lead">Tidak perlu membuat akun atau login.</p>
+                    <ul class="reg-intro-list">
+                        <li>Cukup isi data diri dan pilih program kursus.</li>
+                        <li>Token pendaftaran dibuat otomatis oleh sistem.</li>
+                    </ul>
+                </section>
+
+                <section class="reg-intro-slide" data-intro-slide="2" hidden>
+                    <span class="reg-intro-icon" aria-hidden="true">
+                        <i data-lucide="clipboard-list" class="w-5 h-5"></i>
+                    </span>
+                    <h3 class="reg-intro-slide-title" data-intro-title tabindex="-1">Siapkan data pendaftaran</h3>
+                    <p class="reg-intro-lead">Siapkan data berikut sebelum mulai mengisi formulir.</p>
+                    <ul class="reg-intro-list">
+                        <li>Identitas dan nomor WhatsApp aktif.</li>
+                        <li>Alamat lengkap sampai tingkat kelurahan.</li>
+                        <li>Riwayat pendidikan dan pekerjaan, jika ada.</li>
+                        <li>Pilihan program dan kelas: reguler atau privat.</li>
+                    </ul>
+                </section>
+
+                <section class="reg-intro-slide" data-intro-slide="3" hidden>
+                    <span class="reg-intro-icon" aria-hidden="true">
+                        <i data-lucide="credit-card" class="w-5 h-5"></i>
+                    </span>
+                    <h3 class="reg-intro-slide-title" data-intro-title tabindex="-1">Bayar dan verifikasi</h3>
+                    <p class="reg-intro-lead">Setelah data lengkap, Anda akan melihat ringkasan biaya.</p>
+                    <ul class="reg-intro-list">
+                        <li>Pilih metode pembayaran yang tersedia di DOKU.</li>
+                        <li>Pembayaran diverifikasi otomatis, tanpa konfirmasi manual.</li>
+                        <li>Setelah lunas, invoice dan tombol konfirmasi WhatsApp muncul.</li>
+                    </ul>
+                </section>
+
+                <section class="reg-intro-slide" data-intro-slide="4" hidden>
+                    <span class="reg-intro-icon" aria-hidden="true">
+                        <i data-lucide="key-round" class="w-5 h-5"></i>
+                    </span>
+                    <h3 class="reg-intro-slide-title" data-intro-title tabindex="-1">Simpan token dan cek tracking</h3>
+                    <p class="reg-intro-lead">Token dan invoice muncul setelah pembayaran lunas. Token dipakai untuk melihat status dan jadwal.</p>
+                    <ul class="reg-intro-list">
+                        <li>Salin atau simpan token; jangan dibagikan ke orang lain.</li>
+                        <li>Buka /tracking, lalu masukkan token dan 4 digit terakhir nomor WhatsApp.</li>
+                        <li>Jadwal terbit setelah pembayaran dan data diverifikasi.</li>
+                    </ul>
+                </section>
+            </div>
+
+            <footer class="reg-intro-foot">
+                <div>
+                    <div class="reg-intro-dots" aria-hidden="true">
+                        <span class="reg-intro-dot is-active"></span>
+                        <span class="reg-intro-dot"></span>
+                        <span class="reg-intro-dot"></span>
+                        <span class="reg-intro-dot"></span>
+                    </div>
+                    <p class="reg-intro-step" id="regIntroProgress" aria-live="polite">Langkah 1 dari 4</p>
+                </div>
+                <div class="reg-intro-actions">
+                    <button type="button" class="reg-intro-btn reg-intro-btn-ghost" id="regIntroBack" hidden>Kembali</button>
+                    <button type="button" class="reg-intro-btn reg-intro-btn-primary" id="regIntroNext">Lanjut</button>
+                </div>
+            </footer>
+        </div>
+    </dialog>
 
     <script type="module">
         import { db, collection, addDoc, setDoc, getDoc, doc, getDocs, query, where } from './assets/js/firebase.js';
@@ -2424,6 +2678,98 @@
             });
         }
 
+        // ============================================================
+        // INTRO: panduan pendaftaran 4 langkah (sekali per sesi)
+        // ============================================================
+        const INTRO_SEEN_KEY = 'imdkom_reg_intro_seen';
+        const introDialog = document.getElementById('regIntroDialog');
+        const introSlides = introDialog ? Array.from(introDialog.querySelectorAll('[data-intro-slide]')) : [];
+        const introDots = introDialog ? Array.from(introDialog.querySelectorAll('.reg-intro-dot')) : [];
+        const introNext = document.getElementById('regIntroNext');
+        const introBack = document.getElementById('regIntroBack');
+        let introStep = 1;
+        let introPreviousOverflow = '';
+        let introReturnFocus = null;
+
+        function renderIntroStep(step, shouldFocus) {
+            if (!introSlides.length) return;
+            introStep = Math.min(introSlides.length, Math.max(1, Number(step) || 1));
+            introSlides.forEach(function (slide, index) {
+                slide.hidden = index !== introStep - 1;
+            });
+            introDots.forEach(function (dot, index) {
+                dot.classList.toggle('is-active', index === introStep - 1);
+            });
+            const progress = document.getElementById('regIntroProgress');
+            if (progress) progress.textContent = 'Langkah ' + introStep + ' dari ' + introSlides.length;
+            if (introBack) introBack.hidden = introStep === 1;
+            if (introNext) introNext.textContent = introStep === introSlides.length ? 'Mengerti' : 'Lanjut';
+            if (shouldFocus) {
+                const heading = introSlides[introStep - 1].querySelector('[data-intro-title]');
+                if (heading) {
+                    try { heading.focus({ preventScroll: true }); } catch (e) { heading.focus(); }
+                }
+            }
+        }
+
+        function markIntroSeen() {
+            try { sessionStorage.setItem(INTRO_SEEN_KEY, '1'); } catch (e) { /* noop */ }
+        }
+
+        function handleIntroClosed() {
+            document.body.style.overflow = introPreviousOverflow;
+            markIntroSeen();
+            const target = (introReturnFocus && introReturnFocus !== document.body)
+                ? introReturnFocus
+                : document.getElementById('regNama');
+            if (target && typeof target.focus === 'function') {
+                try { target.focus({ preventScroll: true }); } catch (e) { target.focus(); }
+            }
+        }
+
+        function openIntro() {
+            if (!introDialog || introDialog.open) return;
+            introReturnFocus = document.activeElement;
+            renderIntroStep(1, false);
+            introPreviousOverflow = document.body.style.overflow;
+            document.body.style.overflow = 'hidden';
+            if (typeof introDialog.showModal === 'function') introDialog.showModal();
+            else introDialog.setAttribute('open', '');
+            const title = document.getElementById('regIntroTitle');
+            if (title) {
+                try { title.focus({ preventScroll: true }); } catch (e) { title.focus(); }
+            }
+        }
+
+        function closeIntro() {
+            if (!introDialog) return;
+            if (typeof introDialog.close === 'function') {
+                introDialog.close();
+            } else {
+                introDialog.removeAttribute('open');
+                handleIntroClosed();
+            }
+        }
+
+        function maybeAutoOpenIntro() {
+            if (!introDialog || !programId || pendingPayment) return;
+            let seen = false;
+            try { seen = sessionStorage.getItem(INTRO_SEEN_KEY) === '1'; } catch (e) { /* noop */ }
+            if (!seen) openIntro();
+        }
+
+        if (introDialog) {
+            renderIntroStep(1, false);
+            introDialog.addEventListener('close', handleIntroClosed);
+            document.getElementById('regIntroOpen')?.addEventListener('click', openIntro);
+            document.getElementById('regIntroClose')?.addEventListener('click', closeIntro);
+            introBack?.addEventListener('click', function () { renderIntroStep(introStep - 1, true); });
+            introNext?.addEventListener('click', function () {
+                if (introStep >= introSlides.length) { closeIntro(); return; }
+                renderIntroStep(introStep + 1, true);
+            });
+        }
+
         if (typeof lucide !== 'undefined') lucide.createIcons();
         await loadProgramInfo();
         if (pendingPayment) {
@@ -2432,6 +2778,7 @@
         loadPayMethods();
         goToStep(currentStep, { scroll: false, focus: false });
         updatePaymentGate();
+        maybeAutoOpenIntro();
     </script>
 </body>
 </html>
