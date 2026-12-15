@@ -9,9 +9,9 @@ import { auth, db, onAuthStateChanged, signOut, doc, getDoc } from './firebase.j
 // KONFIGURASI DOMAIN
 // ============================================================
 const DOMAIN_CONFIG = {
-    public: 'https://imdkomputer.id',
-    admin: 'https://admin.imdkomputer.id',
-    tentor: 'https://tentor.imdkomputer.id'
+    public: 'https://imdkomputer.com',
+    admin: 'https://admin.imdkomputer.com',
+    tentor: 'https://tentor.imdkomputer.com'
 };
 
 // ============================================================

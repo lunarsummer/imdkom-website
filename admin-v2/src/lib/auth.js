@@ -7,9 +7,9 @@ import {
 } from "./firebase.js";
 
 export const DOMAIN_CONFIG = {
-  public: "https://imdkomyogyakarta.netlify.app",
-  admin: "https://admin.imdkomputer.id",
-  tentor: "https://tentor.imdkomputer.id",
+  public: "https://imdkomputer.com",
+  admin: "https://admin.imdkomputer.com",
+  tentor: "https://tentor.imdkomputer.com",
 };
 
 export async function getUserProfile(uid) {

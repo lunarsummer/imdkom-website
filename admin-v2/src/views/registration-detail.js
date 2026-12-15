@@ -198,7 +198,7 @@ export default {
       )}" target="_blank" rel="noopener">
         <i data-lucide="message-circle"></i> Follow up WhatsApp
       </a>
-      <a class="btn btn-secondary" href="https://imdkomputer.id/tracking.html?token=${encodeURIComponent(
+      <a class="btn btn-secondary" href="https://imdkomputer.com/tracking.html?token=${encodeURIComponent(
         data.token || ""
       )}" target="_blank" rel="noopener">
         <i data-lucide="external-link"></i> Buka Tracking Peserta

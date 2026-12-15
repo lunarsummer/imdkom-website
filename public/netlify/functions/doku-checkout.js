@@ -11,7 +11,7 @@
 // Env:  DOKU_CLIENT_ID   (Client ID dari DOKU Back Office)
 //       DOKU_SECRET_KEY  (Secret Key dari DOKU Back Office)
 //       DOKU_ENV = sandbox | production (default: sandbox)
-//       URL / SITE_URL = base URL situs (opsional, default https://imdkomyogyakarta.netlify.app;
+//       URL / SITE_URL = base URL situs (opsional, default https://imdkomputer.com;
 //                        path apa pun diabaikan, hanya origin yang dipakai)
 // ============================================================
 
@@ -61,8 +61,8 @@ exports.handler = async function (event) {
     // URL sandbox.doku.com saat ini rusak (mengembalikan HTML Webflow + nosniff),
     // jadi selalu pakai loader production.
     const CHECKOUT_JS = 'https://jokul.doku.com/jokul-checkout-js/v1/jokul-checkout-1.0.0.js';
-    const siteRaw = process.env.SITE_URL || process.env.URL || 'https://imdkomyogyakarta.netlify.app';
-    let SITE_URL = 'https://imdkomyogyakarta.netlify.app';
+    const siteRaw = process.env.SITE_URL || process.env.URL || 'https://imdkomputer.com';
+    let SITE_URL = 'https://imdkomputer.com';
     try { SITE_URL = new URL(siteRaw).origin; } catch (e) { /* pakai fallback */ }
 
     let rawBody = event.body || '{}';

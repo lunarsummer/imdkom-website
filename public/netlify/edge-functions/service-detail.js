@@ -4,7 +4,7 @@
 // ============================================================
 
 const PROJECT_ID = 'imdkomyk-9695a';
-const FALLBACK_OG_IMAGE = 'https://imdkomyogyakarta.netlify.app/assets/images/logo/imdkom.svg';
+const FALLBACK_OG_IMAGE = 'https://imdkomputer.com/assets/images/logo/imdkom.svg';
 
 export default async (request, context) => {
     const url = new URL(request.url);
@@ -43,7 +43,7 @@ export default async (request, context) => {
         if (gambar && gambar.includes('cloudinary.com')) {
             ogImage = gambar.replace('/upload/', '/upload/f_auto,q_auto,w_1200,h_630,c_fill/');
         } else if (gambar) {
-            ogImage = gambar.startsWith('http') ? gambar : `https://imdkomyogyakarta.netlify.app/${gambar}`;
+            ogImage = gambar.startsWith('http') ? gambar : `https://imdkomputer.com/${gambar}`;
         }
 
         const pageTitle = `${nama} | IMDKOM Yogyakarta`;

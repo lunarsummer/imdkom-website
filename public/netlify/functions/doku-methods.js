@@ -11,9 +11,10 @@ const { json } = require('../lib/doku-lib');
 const { getEnabledMethodsAsync, getAllMethodsWithStatusAsync } = require('../lib/doku-methods');
 
 const ALLOWED_ORIGINS = new Set([
-    'https://imdkomputer.id',
-    'https://www.imdkomputer.id',
-    'https://admin.imdkomputer.id'
+    'https://imdkomputer.com',
+    'https://www.imdkomputer.com',
+    'https://admin.imdkomputer.com',
+    'https://tentor.imdkomputer.com'
 ]);
 
 const getCorsHeaders = (event) => {

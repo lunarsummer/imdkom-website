@@ -38,11 +38,11 @@ export default async (request, context) => {
         const lokasi = fields.lokasi?.stringValue || 'Yogyakarta';
         const gambar = fields.gambar?.stringValue || '';
 
-        let ogImage = 'https://imdkomyogyakarta.netlify.app/assets/images/hero/hero-default.png';
+        let ogImage = 'https://imdkomputer.com/assets/images/hero/hero-default.png';
         if (gambar && gambar.includes('cloudinary.com')) {
             ogImage = gambar.replace('/upload/', '/upload/f_auto,q_auto,w_1200,h_630,c_fill/');
         } else if (gambar) {
-            ogImage = gambar.startsWith('http') ? gambar : `https://imdkomyogyakarta.netlify.app/${gambar}`;
+            ogImage = gambar.startsWith('http') ? gambar : `https://imdkomputer.com/${gambar}`;
         }
 
         const pageTitle = `${judul} | Karir — IMDKOM Yogyakarta`;

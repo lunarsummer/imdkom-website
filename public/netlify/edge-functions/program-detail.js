@@ -35,11 +35,11 @@ export default async (request, context) => {
         const deskripsi = fields.deskripsiSingkat?.stringValue || fields.deskripsi?.stringValue || 'Program pelatihan di IMDKOM.';
         const gambar = fields.gambar?.stringValue || '';
 
-        let ogImage = 'https://imdkomyogyakarta.netlify.app/assets/images/logo/imdkom.svg';
+        let ogImage = 'https://imdkomputer.com/assets/images/logo/imdkom.svg';
         if (gambar && gambar.includes('cloudinary.com')) {
             ogImage = gambar.replace('/upload/', '/upload/f_auto,q_auto,w_1200,h_630,c_fill/');
         } else if (gambar) {
-            ogImage = gambar.startsWith('http') ? gambar : `https://imdkomyogyakarta.netlify.app/${gambar}`;
+            ogImage = gambar.startsWith('http') ? gambar : `https://imdkomputer.com/${gambar}`;
         }
 
         const pageTitle = `${nama} | IMDKOM Yogyakarta`;

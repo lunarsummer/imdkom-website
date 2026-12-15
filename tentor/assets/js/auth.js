@@ -17,9 +17,9 @@ const DOMAIN_CONFIG = isLocal ? {
     admin: window.location.origin + '/admin',
     tentor: window.location.origin + '/tentor'
 } : {
-    public: 'https://imdkomputer.id',
-    admin: 'https://admin.imdkomputer.id',
-    tentor: 'https://tentor.imdkomputer.id'
+    public: 'https://imdkomputer.com',
+    admin: 'https://admin.imdkomputer.com',
+    tentor: 'https://tentor.imdkomputer.com'
 };
 
 // Status yang dianggap "aktif" (lolos proteksi)

@@ -61,7 +61,7 @@ function pfSign(d) {
 function pfFoot(docNo, d) {
   return `<div class="pf-foot">
       <span class="pf-foot-brand"><img class="pf-foot-logo" src="${logoUrl}" alt="" />IMDKOM YOGYAKARTA</span>
-      <span>WA 0856-0191-3435 &middot; @imdkom_yk &middot; imdkomputer.id</span>
+      <span>WA 0856-0191-3435 &middot; @imdkom_yk &middot; imdkomputer.com</span>
       <span>${escapeHtml(docNo)} &middot; ${escapeHtml(d.token || "-")}</span>
     </div>`;
 }

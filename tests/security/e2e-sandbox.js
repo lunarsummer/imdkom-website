@@ -8,7 +8,7 @@ const WRONG_WA4 = String(process.env.E2E_WA4_WRONG || '').trim();
 const ALLOW_INVOICE = process.env.E2E_CREATE_INVOICE === '1';
 
 if (!SITE) {
-  console.error('Set E2E_SITE_URL, contoh: $env:E2E_SITE_URL="https://imdkomyogyakarta.netlify.app"');
+  console.error('Set E2E_SITE_URL, contoh: $env:E2E_SITE_URL="https://imdkomputer.com"');
   process.exit(2);
 }
 

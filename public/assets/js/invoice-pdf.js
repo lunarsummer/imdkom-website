@@ -5,7 +5,7 @@ const COMPANY = {
     phone: '0856-0191-3435',
     email: 'web.imdkom@gmail.com',
     instagram: '@imdkom_yk',
-    website: 'imdkomyogyakarta.netlify.app'
+    website: 'imdkomputer.com'
 };
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];

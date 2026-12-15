@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://imdkomyogyakarta.netlify.app/sitemap.xml
+Sitemap: https://imdkomputer.com/sitemap.xml
