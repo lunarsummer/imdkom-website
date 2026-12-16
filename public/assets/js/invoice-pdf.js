@@ -169,7 +169,7 @@ function drawWatermark(doc, watermark) {
     const width = 95;
     const height = width * (467 / 833);
     const x = (210 - width) / 2;
-    const y = 185;
+    const y = (297 - height) / 2;
     doc.addImage(watermark, 'JPEG', x, y, width, height);
 }
 
