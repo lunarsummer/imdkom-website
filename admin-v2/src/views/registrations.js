@@ -15,8 +15,27 @@ import {
   debounce,
 } from "../lib/format.js";
 import { refreshIcons } from "../components/icons.js";
+import { openModal, closeModal } from "../components/modal.js";
+import { toast, setBusy } from "../components/ui.js";
+import { fetchCollection, sortByOrder } from "../lib/db.js";
 
 const PAGE_SIZE = 15;
+
+let exportLibPromise = null;
+function loadExportLib() {
+  if (!exportLibPromise) exportLibPromise = import("../lib/registration-export.js");
+  return exportLibPromise;
+}
+
+function presetButtons() {
+  return `
+    <div class="export-presets" role="group" aria-label="Pilih periode cepat">
+      <button type="button" class="export-chip" data-preset="today">Hari ini</button>
+      <button type="button" class="export-chip" data-preset="7days">7 hari terakhir</button>
+      <button type="button" class="export-chip" data-preset="month">Bulan ini</button>
+      <button type="button" class="export-chip" data-preset="lastMonth">Bulan lalu</button>
+    </div>`;
+}
 
 export default {
   key: "registrations",
@@ -31,6 +50,9 @@ export default {
             <p>Antrean pendaftar terbaru. Klik detail untuk verifikasi pembayaran, data, dan jadwal.</p>
           </div>
           <div class="page-actions">
+            <button class="btn btn-primary" id="exportBtn">
+              <i data-lucide="file-spreadsheet"></i> Export Excel
+            </button>
             <button class="btn btn-secondary" id="refreshBtn">
               <i data-lucide="refresh-cw"></i> Muat Ulang
             </button>
@@ -69,6 +91,7 @@ export default {
     const searchBox = document.getElementById("searchBox");
     const searchClear = document.getElementById("searchClear");
     const refreshBtn = document.getElementById("refreshBtn");
+    const exportBtn = document.getElementById("exportBtn");
 
     const state = {
       docs: [],
@@ -221,6 +244,174 @@ export default {
       refreshIcons();
     }
 
+    async function openExportModal() {
+      let lib;
+      try {
+        lib = await loadExportLib();
+      } catch (error) {
+        console.error("Gagal memuat modul export:", error);
+        toast("Gagal memuat modul export. Muat ulang halaman.", "err");
+        return;
+      }
+
+      const initialRange = lib.defaultExportRange();
+      const el = openModal({
+        title: "Export Registrasi ke Excel",
+        body: `
+          <form id="exportForm">
+            <div class="field">
+              <label>Periode cepat</label>
+              ${presetButtons()}
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="exportStart">Dari Tanggal</label>
+                <input class="input" type="date" id="exportStart" value="${initialRange.startDate}" required />
+              </div>
+              <div class="field">
+                <label for="exportEnd">Sampai Tanggal</label>
+                <input class="input" type="date" id="exportEnd" value="${initialRange.endDate}" required />
+              </div>
+              <div class="field">
+                <label for="exportProgram">Program Kursus</label>
+                <select class="select" id="exportProgram">
+                  <option value="">Semua Program (memuat…)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="exportStatus">Status Pembayaran</label>
+                <select class="select" id="exportStatus">
+                  <option value="">Semua status</option>
+                  <option value="Terverifikasi">Terverifikasi</option>
+                  <option value="Menunggu">Menunggu</option>
+                </select>
+              </div>
+            </div>
+            <p class="field-help" id="exportHint">
+              Rentang mengikuti <strong>tanggal daftar</strong> (WIB). File berisi sheet Registrasi, Detail, dan Ringkasan.
+            </p>
+          </form>`,
+        footer: `
+          <button class="btn btn-secondary" data-cancel type="button">Batal</button>
+          <button class="btn btn-primary" id="exportSubmit" type="button">
+            <i data-lucide="download"></i> Generate &amp; Unduh
+          </button>`,
+      });
+      el.querySelector(".modal")?.classList.add("modal-lg");
+
+      const form = el.querySelector("#exportForm");
+      const startEl = el.querySelector("#exportStart");
+      const endEl = el.querySelector("#exportEnd");
+      const programEl = el.querySelector("#exportProgram");
+      const statusEl = el.querySelector("#exportStatus");
+      const hintEl = el.querySelector("#exportHint");
+      const submitBtn = el.querySelector("#exportSubmit");
+
+      const setHint = (text) => {
+        hintEl.textContent = text;
+      };
+
+      el.querySelector("[data-cancel]").addEventListener("click", closeModal);
+
+      el.querySelectorAll("[data-preset]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const range = lib.rangePreset(btn.dataset.preset);
+          startEl.value = range.startDate;
+          endEl.value = range.endDate;
+          setHint(
+            "Rentang mengikuti tanggal daftar (WIB). File berisi sheet Registrasi, Detail, dan Ringkasan."
+          );
+        });
+      });
+
+      fetchCollection("programs")
+        .then((programs) => {
+          const ordered = sortByOrder(programs);
+          const first = programEl.options[0];
+          if (first) first.textContent = "Semua Program";
+          for (const program of ordered) {
+            const option = document.createElement("option");
+            option.value = program.id;
+            option.textContent = `${program.nama || program.judul || program.id}${
+              program.aktif === false ? " (nonaktif)" : ""
+            }`;
+            programEl.appendChild(option);
+          }
+        })
+        .catch((error) => {
+          console.warn("Gagal memuat daftar program:", error);
+          const first = programEl.options[0];
+          if (first) first.textContent = "Semua Program";
+        });
+
+      async function runExport() {
+        const startDate = startEl.value;
+        const endDate = endEl.value;
+        if (!startDate || !endDate) {
+          toast("Lengkapi tanggal export terlebih dahulu.", "err");
+          (!startDate ? startEl : endEl).focus();
+          return;
+        }
+        if (startDate > endDate) {
+          toast("Tanggal awal tidak boleh melebihi tanggal akhir.", "err");
+          startEl.focus();
+          return;
+        }
+
+        const programId = programEl.value;
+        const status = statusEl.value;
+        const programLabel =
+          programEl.selectedOptions[0]?.textContent?.replace(/\s*\(nonaktif\)$/, "").trim() ||
+          "Semua Program";
+
+        setBusy(submitBtn, true, "Mengambil data…");
+        try {
+          const rows = await lib.fetchRegistrationsForExport({
+            startDate,
+            endDate,
+            programId,
+            status,
+            onProgress: ({ scanned, matched }) => {
+              submitBtn.textContent = `Mengambil data… ${scanned.toLocaleString("id-ID")}`;
+              setHint(
+                `Terbaca ${scanned.toLocaleString("id-ID")} data · ${matched.toLocaleString(
+                  "id-ID"
+                )} sesuai filter.`
+              );
+            },
+          });
+
+          if (!rows.length) {
+            setHint("Tidak ada data pada filter tersebut. Coba ubah periode, program, atau status.");
+            toast("Tidak ada data pada filter tersebut.", "err");
+            return;
+          }
+
+          submitBtn.textContent = `Menyusun Excel… (${rows.length.toLocaleString("id-ID")})`;
+          const filename = await lib.exportRegistrationsToExcel({
+            rows,
+            startDate,
+            endDate,
+            programLabel,
+            statusLabel: status,
+          });
+          toast(`Excel berhasil diunduh: ${filename}`);
+          closeModal();
+        } catch (error) {
+          console.error("Gagal export registrasi:", error);
+          toast(error?.message || "Export gagal. Silakan coba lagi.", "err");
+        } finally {
+          setBusy(submitBtn, false);
+        }
+      }
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        runExport();
+      });
+      submitBtn.addEventListener("click", runExport);
+    }
+
     const runSearch = debounce(() => {
       state.query = searchInput.value;
       state.mode = modeFromInput(state.query);
@@ -245,6 +436,7 @@ export default {
     });
     loadMoreBtn.addEventListener("click", () => fetchPage(false));
     refreshBtn.addEventListener("click", () => fetchPage(true));
+    exportBtn.addEventListener("click", openExportModal);
 
     fetchPage(true);
   },

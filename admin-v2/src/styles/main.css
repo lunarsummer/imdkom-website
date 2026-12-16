@@ -2157,6 +2157,45 @@ svg {
   transform: none;
 }
 
+.modal.modal-lg {
+  width: min(100%, 680px);
+}
+
+.export-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.export-chip {
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 6px 11px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.export-chip:hover {
+  border-color: var(--color-accent-deep);
+  color: var(--color-accent-deep);
+  background: var(--surface-2);
+}
+
+.export-chip:active {
+  transform: translateY(1px);
+}
+
+.export-chip:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(0, 89, 255, 0.22);
+}
+
 .modal-head {
   display: flex;
   align-items: center;

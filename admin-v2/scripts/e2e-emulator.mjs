@@ -218,6 +218,65 @@ async function main() {
       });
     }
 
+    await evaluate(`location.hash = '#/registrations'`);
+    const exportUiReady = await waitFor("!!document.getElementById('exportBtn')", 12000);
+    record("ui:export-button", exportUiReady);
+    if (exportUiReady) {
+      await evaluate("document.getElementById('exportBtn').click()");
+      const exportModalReady = await waitFor(
+        "!!document.getElementById('exportSubmit') && !!document.getElementById('exportStart') && !!document.getElementById('exportEnd')",
+        12000
+      );
+      record("ui:export-modal", exportModalReady);
+      const exportState = await evaluate(`(async () => {
+        const lib = await import('/src/lib/registration-export.js');
+        const rows = await lib.fetchRegistrationsForExport({
+          startDate: '2020-01-01',
+          endDate: '2099-12-31',
+        });
+        const wb = await lib.createRegistrationWorkbook({
+          rows,
+          startDate: '2020-01-01',
+          endDate: '2099-12-31',
+          programLabel: 'Semua Program',
+          statusLabel: '',
+        });
+        const buf = await wb.xlsx.writeBuffer();
+        const reg = wb.getWorksheet('Registrasi');
+        return {
+          rows: rows.length,
+          sheets: wb.worksheets.map((s) => ({ name: s.name, rows: s.rowCount, cols: s.columnCount })),
+          bytes: buf.byteLength || buf.length || 0,
+          filter: rows.every((r) => r.nama !== undefined),
+          style: {
+            headerFill: reg.getCell('A6').fill?.fgColor?.argb,
+            headerBold: !!reg.getCell('A6').font?.bold,
+            freezeRows: reg.views?.[0]?.ySplit || 0,
+            freezeCols: reg.views?.[0]?.xSplit || 0,
+            autoFilter: Boolean(reg.autoFilter),
+            nominalFmt: reg.getCell('L7').numFmt,
+            dateFmt: reg.getCell('B7').numFmt,
+          },
+        };
+      })()`);
+      record(
+        "ui:export-workbook",
+        exportState.rows > 0 &&
+          exportState.sheets.length === 3 &&
+          exportState.bytes > 5000 &&
+          exportState.filter &&
+          exportState.style.headerFill === 'FF16181B' &&
+          exportState.style.headerBold &&
+          exportState.style.freezeRows === 6 &&
+          exportState.style.freezeCols === 3 &&
+          exportState.style.autoFilter &&
+          String(exportState.style.nominalFmt).includes('#,##0') &&
+          String(exportState.style.dateFmt).includes('yyyy'),
+        exportState
+      );
+      await evaluate("document.querySelector('[data-modal-close]')?.click()");
+    }
+
     await evaluate(`location.hash = '#/payment-settings'`);
     const refReady = await waitFor(
       "!!document.getElementById('addReferralBtn') && !!document.querySelector('#referralRows .ref-row')",
