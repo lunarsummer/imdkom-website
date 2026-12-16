@@ -8,6 +8,7 @@ const tests = [
   { name: 'doku-price', file: 'test-doku-price.js' },
   { name: 'doku-notify', file: 'test-doku-notify.js' },
   { name: 'doku-checkout', file: 'test-doku-checkout.js' },
+  { name: 'doku-checkout-snapshot', file: 'test-doku-checkout-snapshot.js' },
   { name: 'apply-paid-status', file: 'test-apply-paid.js' },
   { name: 'doku-reconcile', file: 'test-doku-reconcile.js' },
   { name: 'firestore-rules', file: 'test-firestore-rules.js', needsEmulator: true }

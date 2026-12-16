@@ -17,7 +17,7 @@
 
 const crypto = require('crypto');
 const { findMethod, getEnabledMethodsAsync } = require('../lib/doku-methods');
-const { PROJECT_ID, calculateProgramPrice, firestoreGetPublic, fieldString, createRateLimiter, getClientKey } = require('../lib/doku-lib');
+const { PROJECT_ID, calculateProgramPrice, firestoreGetPublic, fieldString, createRateLimiter, getClientKey, getAccessToken, saveDokuOrderSnapshot, syncTrackingPricing } = require('../lib/doku-lib');
 
 const json = (statusCode, body) => ({
     statusCode,
@@ -169,6 +169,37 @@ exports.handler = async function (event) {
     const timestamp = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
     const target = '/checkout/v1/payment';
 
+    // Snapshot harga invoice + sinkron dokumen pendaftaran memakai Admin SDK.
+    // Snapshot adalah patokan verifikasi webhook, sehingga invoice tetap sah
+    // walau nilai referral diubah admin setelah invoice dibuat.
+    let pricingAccessToken = null;
+    const SA_RAW = process.env.FIREBASE_SERVICE_ACCOUNT;
+    if (SA_RAW) {
+        try {
+            pricingAccessToken = await getAccessToken(JSON.parse(SA_RAW));
+        } catch (e) {
+            console.error('doku-checkout: gagal ambil access token untuk snapshot harga:', e.message);
+        }
+    } else {
+        console.error('doku-checkout: FIREBASE_SERVICE_ACCOUNT belum diset; snapshot harga dilewati.');
+    }
+    if (pricingAccessToken) {
+        const saved = await saveDokuOrderSnapshot(pricingAccessToken, {
+            token,
+            orderId,
+            programId,
+            kelas,
+            kodeReferral,
+            base: price.base,
+            potongan,
+            amount: grossAmount,
+            method: methodCode
+        });
+        if (!saved) {
+            console.error('doku-checkout: gagal menyimpan snapshot invoice orderId=%s', orderId);
+        }
+    }
+
     const phone = normalizePhone(wa);
     const returnUrl = SITE_URL + '/payment-success?token=' + encodeURIComponent(token);
     const payload = {
@@ -231,6 +262,20 @@ exports.handler = async function (event) {
     if (!paymentUrl) {
         console.error('DOKU aneh:', resp.status, JSON.stringify(data));
         return json(502, { error: 'Respons DOKU tidak lengkap (payment URL tidak dibuat).', doku: { statusCode: resp.status, body: data } });
+    }
+
+    if (pricingAccessToken) {
+        try {
+            await syncTrackingPricing({
+                accessToken: pricingAccessToken,
+                token,
+                amount: grossAmount,
+                base: price.base,
+                potongan
+            });
+        } catch (e) {
+            console.error('doku-checkout: gagal sinkron harga pendaftaran token=%s:', token, e.message);
+        }
     }
 
     return json(200, {

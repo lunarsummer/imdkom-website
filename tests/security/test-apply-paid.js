@@ -63,6 +63,16 @@ function check(name, expected, actual) {
   check('registration updated in same commit', true, writes.some(w => w.update && w.update.name.endsWith('/registrations/reg1')));
   check('referral increment in same commit', true, writes.some(w => w.transform && w.transform.document.endsWith('/referrals/REF10')));
 
+  status = 'Menunggu';
+  commitBodies = [];
+  commitResponses = [200];
+  await applyPaidStatus({ accessToken: 'token', baseToken: TOKEN, patchFields, finalPricing: { amount: 90000, base: 100000, potongan: 10000 } });
+  const pricingWrites = commitBodies[0].writes;
+  check('final nominal written to tracking', '90000', pricingWrites[0].update.fields.nominalPembayaran.stringValue);
+  check('final discount written to tracking', '10000', pricingWrites[0].update.fields.potonganReferral.stringValue);
+  check('final base written to tracking', '100000', pricingWrites[0].update.fields.hargaSebelumDiskon.stringValue);
+  check('final nominal written to registration', '90000', pricingWrites[1].update.fields.nominalPembayaran.stringValue);
+
   status = 'Terverifikasi';
   commitBodies = [];
   commitResponses = [200];

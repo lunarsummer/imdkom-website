@@ -21,7 +21,8 @@ const {
     getAccessToken,
     firestoreGetPublic,
     fieldString,
-    calculateProgramPrice,
+    resolveExpectedAmount,
+    markDokuOrderPaid,
     buildPatchFields,
     applyPaidStatus,
     fetchDokuStatus
@@ -101,39 +102,57 @@ exports.handler = async function (event) {
         return json(200, { paid: false, status: st.status });
     }
 
-    // Nominal dari DOKU harus sama persis dengan harga server. Jangan hanya
-    // percaya status SUCCESS jika invoice dibuat di luar alur checkout.
-    const price = await calculateProgramPrice({
+    // Nominal dari DOKU harus sama persis dengan snapshot invoice (atau harga
+    // server untuk invoice lama). Jangan hanya percaya status SUCCESS.
+    const SA_RAW = process.env.FIREBASE_SERVICE_ACCOUNT;
+    let sa = null;
+    let accessToken = null;
+    if (SA_RAW) {
+        try { sa = JSON.parse(SA_RAW); } catch (e) {
+            console.error('Reconcile DOKU: FIREBASE_SERVICE_ACCOUNT tidak valid:', e.message);
+        }
+        if (sa) {
+            try {
+                accessToken = await getAccessToken(sa);
+            } catch (e) {
+                console.error('Reconcile DOKU: gagal ambil access token:', e.message);
+            }
+        }
+    }
+    const expected = await resolveExpectedAmount({
+        accessToken,
+        orderId,
+        token,
         programId: fieldString(tr, 'programId'),
         kelas: fieldString(tr, 'kelas'),
-        kodeReferral: fieldString(tr, 'kodeReferral'),
-        enforceReferralLimits: false
+        kodeReferral: fieldString(tr, 'kodeReferral')
     });
-    if (!price.ok) {
-        console.error('Reconcile DOKU: harga server tidak bisa diverifikasi token=%s code=%s', token, price.code);
+    if (!expected.ok) {
+        if (expected.code === 'SNAPSHOT_TOKEN_MISMATCH') {
+            console.error('Reconcile DOKU: snapshot invoice tidak cocok token=%s orderId=%s', token, orderId);
+            return json(409, { error: expected.error, code: expected.code });
+        }
+        console.error('Reconcile DOKU: harga server tidak bisa diverifikasi token=%s code=%s', token, expected.price && expected.price.code);
         return json(409, { error: 'Harga pembayaran tidak dapat diverifikasi.' });
     }
     const paidAmount = Number(st.grossAmount);
-    if (!Number.isInteger(paidAmount) || paidAmount !== price.grossAmount) {
-        console.error('Reconcile DOKU: nominal tidak cocok token=%s paid=%s expected=%s', token, st.grossAmount, price.grossAmount);
+    if (!Number.isInteger(paidAmount) || paidAmount !== expected.amount) {
+        console.error('Reconcile DOKU: nominal tidak cocok token=%s paid=%s expected=%s source=%s', token, st.grossAmount, expected.amount, expected.source);
         return json(409, { error: 'Nominal pembayaran tidak sesuai.' });
     }
+    const finalPricing = { amount: paidAmount, base: expected.base, potongan: expected.potongan };
 
     // ---------- 3. Tandai lunas (idempoten, sama seperti webhook) ----------
-    const SA_RAW = process.env.FIREBASE_SERVICE_ACCOUNT;
     if (!SA_RAW) return json(500, { error: 'FIREBASE_SERVICE_ACCOUNT belum diset.' });
+    if (!sa) return json(500, { error: 'FIREBASE_SERVICE_ACCOUNT tidak valid.' });
 
-    let sa;
-    try { sa = JSON.parse(SA_RAW); } catch (e) {
-        return json(500, { error: 'FIREBASE_SERVICE_ACCOUNT tidak valid.' });
-    }
-
-    let accessToken;
-    try {
-        accessToken = await getAccessToken(sa);
-    } catch (e) {
-        console.error('Reconcile DOKU: gagal ambil access token:', e.message);
-        return json(502, { error: 'Gagal autentikasi ke Firestore.' });
+    if (!accessToken) {
+        try {
+            accessToken = await getAccessToken(sa);
+        } catch (e) {
+            console.error('Reconcile DOKU: gagal ambil access token:', e.message);
+            return json(502, { error: 'Gagal autentikasi ke Firestore.' });
+        }
     }
 
     const data = st.data || {};
@@ -147,7 +166,7 @@ exports.handler = async function (event) {
     patchFields.reconcileConfirmedAt = { stringValue: patchFields.updatedAt.stringValue };
     let applied;
     try {
-        applied = await applyPaidStatus({ accessToken, baseToken: token, patchFields });
+        applied = await applyPaidStatus({ accessToken, baseToken: token, patchFields, finalPricing });
     } catch (e) {
         console.error('Reconcile DOKU: gagal menandai lunas token=%s:', token, e.message);
         return json(502, { error: 'Gagal menyimpan status pembayaran.' });
@@ -155,8 +174,15 @@ exports.handler = async function (event) {
     if (applied.reason === 'tracking-not-found') {
         return json(404, { error: 'Token tidak ditemukan.' });
     }
+    if (expected.source === 'snapshot') {
+        try {
+            await markDokuOrderPaid(accessToken, orderId, { transactionId, settlementTime });
+        } catch (e) {
+            console.error('Reconcile DOKU: gagal menandai snapshot invoice orderId=%s:', orderId, e.message);
+        }
+    }
 
-    console.log('Reconcile DOKU: token=%s orderId=%s status=SUCCESS alreadyPaid=%s reconcileConfirmedAt=%s', token, orderId, applied.alreadyPaid, patchFields.reconcileConfirmedAt.stringValue);
+    console.log('Reconcile DOKU: token=%s orderId=%s status=SUCCESS alreadyPaid=%s source=%s reconcileConfirmedAt=%s', token, orderId, applied.alreadyPaid, expected.source, patchFields.reconcileConfirmedAt.stringValue);
 
     return json(200, {
         paid: true,

@@ -132,6 +132,11 @@ function record(name, expect, actual, extra) {
   const listStatus = r.status === 200 ? 'disallowed-would-leak' : r.status;
   record('tracking list unauthenticated', 403, listStatus, await r.text().catch(() => ''));
 
+  r = await createDoc('dokuOrders', 'ORD-' + RUN, {
+    token: sv(TOKEN_OK), amount: sv('1'), status: sv('PENDING'), createdAt: sv(new Date().toISOString())
+  });
+  record('dokuOrders client write blocked', 403, r.status, await r.text().catch(() => ''));
+
   r = await createDoc('consultations', 'c_' + RUN, {
     serviceSlug: sv('service-1'), nama: sv('<script>alert(1)</script>'), whatsapp: sv('08123456789'),
     device: sv('Laptop'), masalah: sv('Rusak'), status: sv('pending'),

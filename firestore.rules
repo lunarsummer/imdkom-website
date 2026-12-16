@@ -290,6 +290,14 @@
       }
 
       // ============================================================
+      // DOKU ORDERS (snapshot harga per invoice — ditulis server/Admin SDK)
+      // Client tidak boleh membaca/menulis; verifikasi webhook memakai Admin SDK.
+      // ============================================================
+      match /dokuOrders/{orderId} {
+        allow read, write: if isAdmin();
+      }
+
+      // ============================================================
       // REGISTRATIONS (Pendaftaran kursus online — tanpa login)
       // Validasi ketat agar client tidak bisa menyuntik field aneh /
       // data palsu (mis. nominalPembayaran "1").

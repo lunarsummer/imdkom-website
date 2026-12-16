@@ -25,6 +25,9 @@ const PRICE = 100000;
 
 let trackingStatus = 'Menunggu';
 let commitCount = 0;
+let commitBodies = [];
+let orderSnapshots = {};
+let orderPatches = [];
 
 function mkRes(status, data) {
   return {
@@ -42,7 +45,17 @@ global.fetch = async (url, opts) => {
   }
   if (u.includes('/documents:commit')) {
     commitCount += 1;
+    commitBodies.push(JSON.parse(opts.body));
     return mkRes(200, { writeResults: [] });
+  }
+  if (u.includes('/documents/dokuOrders/')) {
+    const orderId = decodeURIComponent(u.split('/documents/dokuOrders/')[1].split('?')[0]);
+    if (opts && opts.method === 'PATCH') {
+      orderPatches.push({ orderId, body: JSON.parse(opts.body) });
+      return mkRes(200, {});
+    }
+    const fields = orderSnapshots[orderId];
+    return fields ? mkRes(200, { fields }) : mkRes(404, {});
   }
   if (u.includes('/documents:runQuery')) {
     return mkRes(200, []);
@@ -128,6 +141,38 @@ function check(name, expected, actual, extra) {
   r = await handler(buildEvent({ omitCurrency: true }));
   check('missing currency accepted', 200, r.statusCode, JSON.parse(r.body).status || JSON.parse(r.body).error);
   check('missing currency commits once', 1, commitCount);
+
+  const SNAP_ORDER = TOKEN + '-abc123';
+  trackingStatus = 'Menunggu';
+  commitCount = 0;
+  commitBodies = [];
+  orderPatches = [];
+  orderSnapshots = {
+    [SNAP_ORDER]: {
+      token: { stringValue: TOKEN },
+      amount: { stringValue: '90000' },
+      base: { stringValue: '100000' },
+      potongan: { stringValue: '10000' },
+      status: { stringValue: 'PENDING' }
+    }
+  };
+  r = await handler(buildEvent({ amount: 90000 }));
+  check('snapshot amount accepted after price change', 200, r.statusCode, JSON.parse(r.body).status || JSON.parse(r.body).error);
+  const snapCommit = commitBodies[0] || { writes: [] };
+  const snapTracking = snapCommit.writes[0] && snapCommit.writes[0].update && snapCommit.writes[0].update.fields;
+  check('final paid amount written from snapshot', '90000', snapTracking && snapTracking.nominalPembayaran && snapTracking.nominalPembayaran.stringValue);
+  check('final discount written from snapshot', '10000', snapTracking && snapTracking.potonganReferral && snapTracking.potonganReferral.stringValue);
+  check('snapshot marked paid', 1, orderPatches.filter((p) => p.orderId === SNAP_ORDER && p.body.fields.status.stringValue === 'PAID').length);
+
+  orderSnapshots = {
+    [SNAP_ORDER]: {
+      token: { stringValue: 'IMDKOM-ZZZZZZZZZZ' },
+      amount: { stringValue: '90000' }
+    }
+  };
+  r = await handler(buildEvent({ amount: 90000 }));
+  check('snapshot token mismatch rejected', 409, r.statusCode, JSON.parse(r.body).code);
+  orderSnapshots = {};
 
   r = await handler(buildEvent({ clientId: 'other-client' }));
   check('client-id mismatch rejected', 403, r.statusCode, JSON.parse(r.body).error);

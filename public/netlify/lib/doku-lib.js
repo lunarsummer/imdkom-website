@@ -6,6 +6,7 @@ const crypto = require('crypto');
 
 const PROJECT_ID = 'imdkomyk-9695a';
 const FIRESTORE_BASE = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents`;
+const DOKU_ORDERS_COLLECTION = 'dokuOrders';
 
 const json = (statusCode, body) => ({
     statusCode,
@@ -146,6 +147,60 @@ const firestoreGetPublic = async (fullPath) => {
     const res = await fetch(`https://firestore.googleapis.com/v1/${fullPath}`);
     if (!res.ok) return null;
     return res.json().catch(() => null);
+};
+
+const dokuOrderPath = (orderId) =>
+    `projects/${PROJECT_ID}/databases/(default)/documents/${DOKU_ORDERS_COLLECTION}/${encodeURIComponent(orderId)}`;
+
+// Snapshot harga saat invoice DOKU dibuat. Ditulis lewat Admin SDK (server),
+// jadi tidak bisa dipalsukan client dan tetap valid meski nilai referral
+// diubah admin setelah invoice terbentuk.
+const saveDokuOrderSnapshot = async (accessToken, order) => {
+    if (!accessToken || !order || !order.orderId) return false;
+    const now = new Date().toISOString();
+    const source = {
+        token: order.token,
+        orderId: order.orderId,
+        programId: order.programId,
+        kelas: order.kelas,
+        kodeReferral: order.kodeReferral || '',
+        base: order.base,
+        potongan: order.potongan,
+        amount: order.amount,
+        method: order.method || '',
+        status: 'PENDING',
+        createdAt: now,
+        updatedAt: now
+    };
+    const fields = {};
+    Object.keys(source).forEach((key) => {
+        if (source[key] === undefined || source[key] === null) return;
+        fields[key] = { stringValue: String(source[key]) };
+    });
+    return firestorePatch(accessToken, dokuOrderPath(order.orderId), fields);
+};
+
+const markDokuOrderPaid = async (accessToken, orderId, info) => {
+    if (!accessToken || !orderId) return false;
+    const now = new Date().toISOString();
+    const fields = {
+        status: { stringValue: 'PAID' },
+        updatedAt: { stringValue: now },
+        paidAt: { stringValue: String((info && info.settlementTime) || now) }
+    };
+    if (info && info.transactionId) {
+        fields.transactionId = { stringValue: String(info.transactionId).slice(0, 128) };
+    }
+    return firestorePatch(accessToken, dokuOrderPath(orderId), fields);
+};
+
+const getDokuOrderSnapshot = async (accessToken, orderId) => {
+    if (!accessToken || !orderId) return null;
+    try {
+        return await firestoreGet(accessToken, dokuOrderPath(orderId));
+    } catch (e) {
+        return null;
+    }
 };
 
 const PROGRAM_ID_RE = /^[A-Za-z0-9_-]{6,64}$/;
@@ -289,6 +344,62 @@ const calculateProgramPrice = async ({ programId, kelas, kodeReferral, enforceRe
     };
 };
 
+// Nominal yang sah untuk sebuah invoice: utamakan snapshot yang ditulis
+// server saat checkout. Fallback ke hitungan live hanya untuk invoice lama
+// yang dibuat sebelum snapshot tersedia.
+const resolveExpectedAmount = async ({ accessToken, orderId, token, programId, kelas, kodeReferral }) => {
+    const snap = await getDokuOrderSnapshot(accessToken, orderId);
+    if (snap && snap.fields) {
+        const snapToken = fieldString(snap.fields, 'token');
+        if (snapToken && token && snapToken !== token) {
+            return { ok: false, code: 'SNAPSHOT_TOKEN_MISMATCH', error: 'Data invoice tidak cocok dengan pendaftaran.' };
+        }
+        const amount = parsePrice(fieldString(snap.fields, 'amount'));
+        if (amount > 0) {
+            return {
+                ok: true,
+                source: 'snapshot',
+                amount,
+                base: parsePrice(fieldString(snap.fields, 'base')) || amount,
+                potongan: parsePrice(fieldString(snap.fields, 'potongan'))
+            };
+        }
+    }
+    const price = await calculateProgramPrice({ programId, kelas, kodeReferral, enforceReferralLimits: false });
+    if (!price.ok) return { ok: false, price };
+    return {
+        ok: true,
+        source: 'live',
+        amount: price.grossAmount,
+        base: price.base,
+        potongan: price.potongan
+    };
+};
+
+// Sinkronkan harga yang dipakai invoice ke tracking + registrations agar
+// tampilan/invoice dan dokumen selalu sama dengan tagihan DOKU.
+const syncTrackingPricing = async ({ accessToken, token, amount, base, potongan }) => {
+    if (!accessToken || !token) return false;
+    const fields = {
+        nominalPembayaran: { stringValue: String(amount) },
+        hargaSebelumDiskon: { stringValue: String(base) },
+        potonganReferral: { stringValue: String(potongan) },
+        updatedAt: { stringValue: new Date().toISOString() }
+    };
+    const trackingOk = await firestorePatch(
+        accessToken,
+        `projects/${PROJECT_ID}/databases/(default)/documents/tracking/${encodeURIComponent(token)}`,
+        fields
+    );
+    try {
+        const regs = await findDocumentByField(accessToken, 'registrations', 'token', token);
+        await Promise.all(regs.map((reg) => firestorePatch(accessToken, reg.name, fields)));
+    } catch (e) {
+        // abaikan: tracking sudah diperbarui, registrasi hanya mirror
+    }
+    return trackingOk;
+};
+
 // Increment referral usageCount using Firestore :commit transform (atomic)
 const incrementReferralCount = async (accessToken, code) => {
     if (!code) return false;
@@ -320,9 +431,21 @@ const buildPatchFields = ({ channelCode, acquirer, store, transactionId, settlem
 // Semua write (tracking + registrations + increment referral) dikirim dalam
 // satu :commit atomik dengan precondition updateTime tracking. Ini mencegah
 // dua webhook/reconcile paralel menaikkan usageCount referral dua kali.
-const applyPaidStatus = async ({ accessToken, baseToken, patchFields }) => {
+const applyPaidStatus = async ({ accessToken, baseToken, patchFields, finalPricing }) => {
     const trackingFullName = `projects/${PROJECT_ID}/databases/(default)/documents/tracking/${encodeURIComponent(baseToken)}`;
     const trackingPath = trackingFullName;
+
+    const effectivePatch = Object.assign({}, patchFields);
+    const finalAmount = finalPricing ? Number(finalPricing.amount) : NaN;
+    if (Number.isFinite(finalAmount) && finalAmount > 0) {
+        effectivePatch.nominalPembayaran = { stringValue: String(finalAmount) };
+        effectivePatch.hargaSebelumDiskon = {
+            stringValue: String(Number(finalPricing.base) > 0 ? Number(finalPricing.base) : finalAmount)
+        };
+        effectivePatch.potonganReferral = {
+            stringValue: String(Math.max(0, Number(finalPricing.potongan) || 0))
+        };
+    }
 
     const readTracking = async () => {
         try { return await firestoreGet(accessToken, trackingPath); }
@@ -351,15 +474,15 @@ const applyPaidStatus = async ({ accessToken, baseToken, patchFields }) => {
         console.error('DOKU: gagal cari registrasi:', e.message);
     }
 
-    const fieldPaths = Object.keys(patchFields);
+    const fieldPaths = Object.keys(effectivePatch);
     writes.push({
-        update: { name: cur.name || trackingFullName, fields: patchFields },
+        update: { name: cur.name || trackingFullName, fields: effectivePatch },
         updateMask: { fieldPaths },
         currentDocument: { updateTime: cur.updateTime }
     });
     for (const docRef of regDocs) {
         writes.push({
-            update: { name: docRef.name, fields: patchFields },
+            update: { name: docRef.name, fields: effectivePatch },
             updateMask: { fieldPaths }
         });
     }
@@ -481,6 +604,10 @@ module.exports = {
     findDocumentByField,
     firestoreGet,
     firestoreGetPublic,
+    DOKU_ORDERS_COLLECTION,
+    saveDokuOrderSnapshot,
+    markDokuOrderPaid,
+    getDokuOrderSnapshot,
     PROGRAM_ID_RE,
     REFERRAL_RE,
     parsePrice,
@@ -488,6 +615,8 @@ module.exports = {
     fieldBool,
     fieldNumber,
     calculateProgramPrice,
+    resolveExpectedAmount,
+    syncTrackingPricing,
     incrementReferralCount,
     buildPatchFields,
     applyPaidStatus,

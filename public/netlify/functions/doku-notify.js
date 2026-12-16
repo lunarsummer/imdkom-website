@@ -27,7 +27,8 @@ const {
     getAccessToken,
     firestoreGetPublic,
     fieldString,
-    calculateProgramPrice,
+    resolveExpectedAmount,
+    markDokuOrderPaid,
     buildPatchFields,
     applyPaidStatus
 } = require('../lib/doku-lib');
@@ -120,48 +121,7 @@ exports.handler = async function (event) {
         return json(400, { error: 'Currency pembayaran tidak sesuai.' });
     }
 
-    // ---------- 2. Validasi nominal terhadap harga server ----------
-    const trackingPath = `projects/${PROJECT_ID}/databases/(default)/documents/tracking/${encodeURIComponent(baseToken)}`;
-    let trDoc;
-    try {
-        trDoc = await firestoreGetPublic(trackingPath);
-    } catch (e) {
-        return json(502, { error: 'Gagal membaca data pendaftaran.' });
-    }
-    if (!trDoc || !trDoc.fields) {
-        console.error('Notify DOKU: tracking tidak ditemukan:', baseToken);
-        return json(404, { error: 'Data pendaftaran tidak ditemukan.' });
-    }
-
-    const paidAmountRaw = body.order && body.order.amount;
-    if (paidAmountRaw !== undefined && paidAmountRaw !== null && paidAmountRaw !== '') {
-        const paidAmount = Number(paidAmountRaw);
-        if (!Number.isInteger(paidAmount)) {
-            console.error('Notify DOKU: nominal bukan integer token=%s paid=%s', baseToken, paidAmountRaw);
-            return json(400, { error: 'Nominal pembayaran tidak valid.' });
-        }
-        const price = await calculateProgramPrice({
-            programId: fieldString(trDoc.fields, 'programId'),
-            kelas: fieldString(trDoc.fields, 'kelas'),
-            kodeReferral: fieldString(trDoc.fields, 'kodeReferral'),
-            // Jangan tolak pembayaran sah hanya karena kuota/expiry referral
-            // berubah setelah invoice dibuat.
-            enforceReferralLimits: false
-        });
-        if (!price.ok) {
-            console.error('Notify DOKU: harga server tidak bisa diverifikasi token=%s code=%s', baseToken, price.code);
-            return json(409, { error: 'Harga pembayaran tidak dapat diverifikasi.' });
-        }
-        if (paidAmount !== price.grossAmount) {
-            console.error('Notify DOKU: nominal tidak cocok token=%s paid=%s expected=%s', baseToken, paidAmountRaw, price.grossAmount);
-            return json(400, { error: 'Nominal pembayaran tidak sesuai.' });
-        }
-    } else {
-        console.error('Notify DOKU: payload tanpa order.amount token=%s; tolak (fail-closed).', baseToken);
-        return json(400, { error: 'Nominal pembayaran tidak ada.' });
-    }
-
-    // ---------- 3. Tandai dokumen jika lunas ----------
+    // ---------- 2. Auth Firestore (snapshot harga + penandaan lunas) ----------
     const SA_RAW = process.env.FIREBASE_SERVICE_ACCOUNT;
     if (!SA_RAW) {
         console.error('Notify DOKU: FIREBASE_SERVICE_ACCOUNT belum diset; status tidak dapat diverifikasi.');
@@ -182,6 +142,57 @@ exports.handler = async function (event) {
         return json(500, { error: 'Gagal autentikasi ke Firestore.' });
     }
 
+    // ---------- 3. Validasi nominal terhadap snapshot invoice / harga server ----------
+    const trackingPath = `projects/${PROJECT_ID}/databases/(default)/documents/tracking/${encodeURIComponent(baseToken)}`;
+    let trDoc;
+    try {
+        trDoc = await firestoreGetPublic(trackingPath);
+    } catch (e) {
+        return json(502, { error: 'Gagal membaca data pendaftaran.' });
+    }
+    if (!trDoc || !trDoc.fields) {
+        console.error('Notify DOKU: tracking tidak ditemukan:', baseToken);
+        return json(404, { error: 'Data pendaftaran tidak ditemukan.' });
+    }
+
+    const paidAmountRaw = body.order && body.order.amount;
+    let finalPricing = null;
+    let expectedSource = '';
+    if (paidAmountRaw !== undefined && paidAmountRaw !== null && paidAmountRaw !== '') {
+        const paidAmount = Number(paidAmountRaw);
+        if (!Number.isInteger(paidAmount)) {
+            console.error('Notify DOKU: nominal bukan integer token=%s paid=%s', baseToken, paidAmountRaw);
+            return json(400, { error: 'Nominal pembayaran tidak valid.' });
+        }
+        const expected = await resolveExpectedAmount({
+            accessToken,
+            orderId,
+            token: baseToken,
+            programId: fieldString(trDoc.fields, 'programId'),
+            kelas: fieldString(trDoc.fields, 'kelas'),
+            kodeReferral: fieldString(trDoc.fields, 'kodeReferral')
+        });
+        if (!expected.ok) {
+            if (expected.code === 'SNAPSHOT_TOKEN_MISMATCH') {
+                console.error('Notify DOKU: snapshot invoice tidak cocok token=%s orderId=%s', baseToken, orderId);
+                return json(409, { error: expected.error, code: expected.code });
+            }
+            console.error('Notify DOKU: harga server tidak bisa diverifikasi token=%s code=%s', baseToken, expected.price && expected.price.code);
+            return json(409, { error: 'Harga pembayaran tidak dapat diverifikasi.' });
+        }
+        if (paidAmount !== expected.amount) {
+            console.error('Notify DOKU: nominal tidak cocok token=%s paid=%s expected=%s source=%s', baseToken, paidAmountRaw, expected.amount, expected.source);
+            return json(400, { error: 'Nominal pembayaran tidak sesuai.' });
+        }
+        expectedSource = expected.source;
+        finalPricing = { amount: paidAmount, base: expected.base, potongan: expected.potongan };
+    } else {
+        console.error('Notify DOKU: payload tanpa order.amount token=%s; tolak (fail-closed).', baseToken);
+        return json(400, { error: 'Nominal pembayaran tidak ada.' });
+    }
+
+    // ---------- 4. Tandai dokumen jika lunas ----------
+
     const channelCode = String((body.channel && (body.channel.id || body.channel.code)) || (body.service && (body.service.id || body.service.code)) || '').slice(0, 64);
     const acquirer = String((body.acquirer && (body.acquirer.id || body.acquirer.code)) || '').slice(0, 64);
     const store = String((body.service && (body.service.id || body.service.code)) || '').slice(0, 64);
@@ -192,7 +203,7 @@ exports.handler = async function (event) {
     patchFields.webhookConfirmedAt = { stringValue: patchFields.updatedAt.stringValue };
     let applied;
     try {
-        applied = await applyPaidStatus({ accessToken, baseToken, patchFields });
+        applied = await applyPaidStatus({ accessToken, baseToken, patchFields, finalPricing });
     } catch (e) {
         console.error('Notify DOKU: gagal menandai lunas token=%s:', baseToken, e.message);
         return json(500, { error: 'Gagal menyimpan status pembayaran.' });
@@ -200,7 +211,14 @@ exports.handler = async function (event) {
     if (applied.reason === 'tracking-not-found') {
         return json(404, { error: 'Data pendaftaran tidak ditemukan.' });
     }
-    console.log('Notify DOKU: webhookConfirmedAt=%s token=%s alreadyPaid=%s', patchFields.webhookConfirmedAt.stringValue, baseToken, applied.alreadyPaid);
+    if (expectedSource === 'snapshot') {
+        try {
+            await markDokuOrderPaid(accessToken, orderId, { transactionId, settlementTime });
+        } catch (e) {
+            console.error('Notify DOKU: gagal menandai snapshot invoice orderId=%s:', orderId, e.message);
+        }
+    }
+    console.log('Notify DOKU: webhookConfirmedAt=%s token=%s alreadyPaid=%s source=%s', patchFields.webhookConfirmedAt.stringValue, baseToken, applied.alreadyPaid, expectedSource || 'live');
 
     return json(200, { received: true, status: 'paid' });
 };

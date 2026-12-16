@@ -1920,12 +1920,24 @@
             return { lunas: false };
         };
 
-        const applyLunasResult = function (result) {
+        const applyLunasResult = async function (result) {
             if (!lastTicketData) lastTicketData = {};
             lastTicketData.paidAt = result.paidAt || '';
             lastTicketData.idTransaksi = result.txId || '';
             syncWarningPending = !!result.syncWarning;
             stopSettlementWatch();
+            try {
+                const fresh = await getDoc(doc(db, 'tracking', token));
+                if (fresh.exists()) {
+                    const fd = fresh.data();
+                    if (fd.nominalPembayaran) lastTicketData.nominal = formatRupiah(fd.nominalPembayaran);
+                    if (fd.hargaSebelumDiskon) lastTicketData.hargaSebelumDiskon = String(fd.hargaSebelumDiskon);
+                    if (fd.potonganReferral != null) lastTicketData.potonganReferral = String(fd.potonganReferral);
+                    if (fd.kodeReferral) lastTicketData.referral = fd.kodeReferral;
+                    if (fd.settlementTime) lastTicketData.paidAt = fd.settlementTime;
+                    if (fd.transactionId) lastTicketData.idTransaksi = fd.transactionId;
+                }
+            } catch (e) { /* abaikan — pakai data terakhir */ }
             onPaymentLunas();
         };
 
@@ -1938,7 +1950,7 @@
                 tries++;
                 const result = await checkSettlementOnce();
                 if (result.lunas) {
-                    applyLunasResult(result);
+                    await applyLunasResult(result);
                     return;
                 }
                 if (result.syncPending) {
