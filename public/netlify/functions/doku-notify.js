@@ -106,16 +106,18 @@ exports.handler = async function (event) {
         return json(400, { error: 'invoice_number tidak dikenali.' });
     }
 
-    const currency = String((body.order && body.order.currency) || '').trim().toUpperCase();
-    if (currency !== 'IDR') {
-        console.error('Notify DOKU: currency tidak valid token=%s currency=%s', baseToken, currency || '(kosong)');
-        return json(400, { error: 'Currency pembayaran tidak sesuai.' });
-    }
-
     // Checkout: hanyalah SUCCESS yang menandakan lunas. FAILED diabaikan
     // karena pelanggan boleh mencoba metode pembayaran lain di halaman Checkout.
     if (status !== 'SUCCESS') {
         return json(200, { received: true, status });
+    }
+
+    // Notifikasi DOKU production tidak menyertakan order.currency; akun hanya IDR
+    // sehingga kosong diperlakukan sebagai IDR. Nilai eksplisit selain IDR ditolak.
+    const currency = String((body.order && body.order.currency) || '').trim().toUpperCase() || 'IDR';
+    if (currency !== 'IDR') {
+        console.error('Notify DOKU: currency tidak valid token=%s currency=%s', baseToken, currency);
+        return json(400, { error: 'Currency pembayaran tidak sesuai.' });
     }
 
     // ---------- 2. Validasi nominal terhadap harga server ----------

@@ -76,9 +76,11 @@ global.fetch = async (url, opts) => {
   throw new Error('unexpected fetch: ' + u);
 };
 
-function buildEvent({ amount = PRICE, currency = 'IDR', status = 'SUCCESS', clientId = CLIENT_ID, timestamp = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'), orderId = TOKEN + '-abc123' } = {}) {
+function buildEvent({ amount = PRICE, currency = 'IDR', omitCurrency = false, status = 'SUCCESS', clientId = CLIENT_ID, timestamp = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'), orderId = TOKEN + '-abc123' } = {}) {
+  const order = { invoice_number: orderId, amount };
+  if (!omitCurrency) order.currency = currency;
   const body = {
-    order: { invoice_number: orderId, amount, currency },
+    order,
     transaction: { status, id: 'trx-1', date: new Date().toISOString() }
   };
   const rawBody = JSON.stringify(body);
@@ -120,6 +122,12 @@ function check(name, expected, actual, extra) {
 
   r = await handler(buildEvent({ currency: 'USD' }));
   check('wrong currency rejected', 400, r.statusCode, JSON.parse(r.body).error);
+
+  trackingStatus = 'Menunggu';
+  commitCount = 0;
+  r = await handler(buildEvent({ omitCurrency: true }));
+  check('missing currency accepted', 200, r.statusCode, JSON.parse(r.body).status || JSON.parse(r.body).error);
+  check('missing currency commits once', 1, commitCount);
 
   r = await handler(buildEvent({ clientId: 'other-client' }));
   check('client-id mismatch rejected', 403, r.statusCode, JSON.parse(r.body).error);
