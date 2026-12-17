@@ -17,6 +17,7 @@ https://imdkomyogyakarta.netlify.app/* https://imdkomputer.com/:splat  301!
 /service-pc.html       /service-pc          301
 /service-printer.html  /service-printer     301
 /service-panggil.html  /service-panggil     301
+/service-network.html  /service-network      301
 /sparepart.html        /sparepart           301
 /program-detail.html   /program-detail      301
 /service-detail.html   /service-detail      301

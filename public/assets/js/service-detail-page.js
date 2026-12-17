@@ -16,6 +16,7 @@ const KATEGORI_TO_URL = {
     'Service PC': '/service-pc',
     'Service Printer': '/service-printer',
     'Service Panggil': '/service-panggil',
+    'Service Jaringan': '/service-network',
     'Sparepart': '/sparepart'
 };
 

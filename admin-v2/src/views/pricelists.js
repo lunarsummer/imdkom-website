@@ -9,6 +9,7 @@ import { field, selectField, checkboxField } from "../components/forms.js";
 const SERVICE_OPTIONS = [
   { value: "laptop", label: "Service Laptop" },
   { value: "pc", label: "Service PC" },
+  { value: "network", label: "Service Jaringan" },
   { value: "printer", label: "Service Printer" },
   { value: "panggil", label: "Service Panggil" },
   { value: "sparepart", label: "Sparepart" },
@@ -24,6 +25,10 @@ const KATEGORI_SUGGEST = [
   "Storage",
   "OS",
   "Sparepart",
+  "Instalasi Jaringan",
+  "Perbaikan Jaringan",
+  "Perluasan Jaringan",
+  "Konfigurasi Jaringan",
 ];
 const ESTIMASI = [
   "15 menit", "30 menit", "45 menit", "1 jam", "2 jam", "3 jam", "4 jam",

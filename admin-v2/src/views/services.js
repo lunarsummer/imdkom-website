@@ -9,6 +9,7 @@ import { field, selectField, checkboxField, imageField, wireImageField, thumb, a
 const SLUGS = [
   { value: "laptop", label: "laptop — Service Laptop" },
   { value: "pc", label: "pc — Service PC" },
+  { value: "network", label: "network — Service Jaringan" },
   { value: "printer", label: "printer — Service Printer" },
   { value: "panggil", label: "panggil — Service Panggil" },
   { value: "sparepart", label: "sparepart — Sparepart" },

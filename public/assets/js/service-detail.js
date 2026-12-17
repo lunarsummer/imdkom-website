@@ -48,6 +48,8 @@ function getServiceSlugFromUrl() {
         '/service-printer': 'printer',
         'service-panggil': 'panggil',
         '/service-panggil': 'panggil',
+        'service-network': 'network',
+        '/service-network': 'network',
         'sparepart': 'sparepart',
         '/sparepart': 'sparepart',
         'upgrade': 'upgrade',

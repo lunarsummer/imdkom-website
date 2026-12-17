@@ -25,6 +25,7 @@
             'service-pc': '/service',
             'service-printer': '/service',
             'service-panggil': '/service',
+            'service-network': '/service',
             'service-detail': '/service',
             'rakit-komputer': '/rakit-komputer',
             'tentang': '/tentang',

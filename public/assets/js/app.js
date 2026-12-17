@@ -117,6 +117,10 @@ const SERVICE_PRICELIST_URLS = {
     'printer': '/service-printer',
     'service panggil': '/service-panggil',
     'panggil': '/service-panggil',
+    'service jaringan': '/service-network',
+    'service network': '/service-network',
+    'jaringan': '/service-network',
+    'network': '/service-network',
     'sparepart': '/sparepart'
 };
 

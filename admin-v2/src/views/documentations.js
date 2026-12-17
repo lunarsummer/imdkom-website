@@ -10,6 +10,7 @@ import { optimizeCloudinaryUrl } from "../lib/cloudinary.js";
 const SERVICE_OPTIONS = [
   { value: "laptop", label: "Service Laptop" },
   { value: "pc", label: "Service PC" },
+  { value: "network", label: "Service Jaringan" },
   { value: "printer", label: "Service Printer" },
   { value: "panggil", label: "Service Panggil" },
   { value: "sparepart", label: "Sparepart" },

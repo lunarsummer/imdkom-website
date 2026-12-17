@@ -56,6 +56,7 @@ export function sortByOrder(rows) {
 export const SERVICE_LABELS = {
   laptop: "Service Laptop",
   pc: "Service PC",
+  network: "Service Jaringan",
   printer: "Service Printer",
   panggil: "Service Panggil",
   sparepart: "Sparepart",

@@ -265,6 +265,21 @@ async function createDefaultServices() {
             updatedAt: now
         },
         {
+            nama: "Service Jaringan",
+            slug: "network",
+            kategori: "Service Jaringan",
+            deskripsi: "Layanan instalasi, perbaikan, dan perluasan jaringan komputer. Meliputi WiFi, LAN, router, dan konfigurasi jaringan kantor maupun rumah.",
+            deskripsiSingkat: "Instalasi, perbaikan & perluasan jaringan WiFi/LAN.",
+            hargaMulai: "Rp 150.000",
+            gambar: "",
+            icon: "network",
+            warna: "brand",
+            aktif: true,
+            order: 6,
+            createdAt: now,
+            updatedAt: now
+        },
+        {
             nama: "Upgrade",
             slug: "upgrade",
             kategori: "Upgrade",
@@ -275,7 +290,7 @@ async function createDefaultServices() {
             icon: "trending-up",
             warna: "brand",
             aktif: true,
-            order: 6,
+            order: 7,
             createdAt: now,
             updatedAt: now
         },
@@ -290,7 +305,7 @@ async function createDefaultServices() {
             icon: "download",
             warna: "brand",
             aktif: true,
-            order: 7,
+            order: 8,
             createdAt: now,
             updatedAt: now
         }
@@ -345,6 +360,12 @@ async function createDefaultPricelists() {
         { serviceSlug: "panggil", kategori: "Biaya Kunjungan", nama: "Kunjungan Luar Kota", deskripsi: "Biaya kunjungan luar Yogyakarta", harga: 100000, estimasi: "Sesuai jadwal", garansi: "-", order: 2, aktif: true, createdAt: now, updatedAt: now },
         { serviceSlug: "panggil", kategori: "Service", nama: "Perbaikan di Lokasi", deskripsi: "Perbaikan langsung di lokasi", harga: 150000, estimasi: "1-2 jam", garansi: "2 bulan", order: 1, aktif: true, createdAt: now, updatedAt: now },
         
+        // ===== SERVICE JARINGAN =====
+        { serviceSlug: "network", kategori: "Instalasi Jaringan", nama: "Instalasi Jaringan LAN", deskripsi: "Instalasi jaringan LAN untuk rumah/kantor", harga: 300000, estimasi: "1 hari", garansi: "2 bulan", order: 1, aktif: true, createdAt: now, updatedAt: now },
+        { serviceSlug: "network", kategori: "Perbaikan Jaringan", nama: "Perbaikan Koneksi WiFi", deskripsi: "Diagnosa dan perbaikan koneksi WiFi", harga: 150000, estimasi: "1 jam", garansi: "1 bulan", order: 1, aktif: true, createdAt: now, updatedAt: now },
+        { serviceSlug: "network", kategori: "Perluasan Jaringan", nama: "Perluasan Jaringan Kantor", deskripsi: "Penambahan titik jaringan dan jangkauan WiFi", harga: 250000, estimasi: "1-2 hari", garansi: "2 bulan", order: 1, aktif: true, createdAt: now, updatedAt: now },
+        { serviceSlug: "network", kategori: "Konfigurasi Jaringan", nama: "Konfigurasi Router", deskripsi: "Konfigurasi router, SSID, dan keamanan jaringan", harga: 100000, estimasi: "30 menit", garansi: "1 bulan", order: 1, aktif: true, createdAt: now, updatedAt: now },
+
         // ===== SPAREPART =====
         { serviceSlug: "sparepart", kategori: "RAM", nama: "RAM DDR4 4GB", deskripsi: "RAM DDR4 kapasitas 4GB", harga: 350000, estimasi: "Ready", garansi: "1 tahun", order: 1, aktif: true, createdAt: now, updatedAt: now },
         { serviceSlug: "sparepart", kategori: "RAM", nama: "RAM DDR4 8GB", deskripsi: "RAM DDR4 kapasitas 8GB", harga: 600000, estimasi: "Ready", garansi: "1 tahun", order: 2, aktif: true, createdAt: now, updatedAt: now },

@@ -351,7 +351,7 @@ export async function loadGaleri() {
     if (!track) return;
 
     // Slug yang diizinkan tampil di galeri service.html
-    const SERVICE_SLUGS = ['laptop', 'pc', 'printer', 'panggil', 'sparepart'];
+    const SERVICE_SLUGS = ['laptop', 'pc', 'network', 'printer', 'panggil', 'sparepart'];
 
     try {
         const q = query(
@@ -492,7 +492,7 @@ export async function loadDokumentasiService(targetId = 'dokumentasiServiceTrack
     const track = document.getElementById(targetId);
     if (!track) return;
 
-    const SERVICE_SLUGS = ['laptop', 'pc', 'printer', 'panggil', 'sparepart'];
+    const SERVICE_SLUGS = ['laptop', 'pc', 'network', 'printer', 'panggil', 'sparepart'];
 
     try {
         const q = query(
