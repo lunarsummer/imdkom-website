@@ -14,6 +14,8 @@ import { optimizeCloudinaryUrl } from './cloudinary.js';
 const PRICELIST_LIMIT = 5;
 const pricelistState = {};
 let pricelistGroupedData = {};
+const MARQUEE_SPEED_DESKTOP = 13.5;
+const MARQUEE_SPEED_MOBILE = 12.6;
 
 // ============================================================
 // GET SERVICE SLUG FROM URL
@@ -365,6 +367,19 @@ window.loadMorePricelist = function(button) {
     }
 };
 
+function syncDocumentationMarqueeSpeed(track) {
+    if (!track || track.children.length === 0) return;
+
+    const distance = track.scrollWidth / 2;
+    if (!distance) return;
+
+    const speed = window.matchMedia('(max-width: 639px)').matches
+        ? MARQUEE_SPEED_MOBILE
+        : MARQUEE_SPEED_DESKTOP;
+
+    track.style.animationDuration = `${(distance / speed).toFixed(2)}s`;
+}
+
 // ============================================================
 // LOAD DOCUMENTATIONS — MARQUEE (jalan ke kiri, smooth)
 // ============================================================
@@ -435,6 +450,18 @@ export async function loadDocumentations() {
 
         // Duplikat 2x untuk seamless loop
         track.innerHTML = itemsHtml + itemsHtml;
+
+        requestAnimationFrame(() => syncDocumentationMarqueeSpeed(track));
+
+        if (!track.dataset.marqueeSpeedBound) {
+            track.dataset.marqueeSpeedBound = 'true';
+            let resizeFrame;
+
+            window.addEventListener('resize', () => {
+                cancelAnimationFrame(resizeFrame);
+                resizeFrame = requestAnimationFrame(() => syncDocumentationMarqueeSpeed(track));
+            }, { passive: true });
+        }
 
     } catch (error) {
         console.error('Error loading documentations:', error);
