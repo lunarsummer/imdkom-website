@@ -375,6 +375,100 @@ function reviewTimestamp(review) {
     return Number.isFinite(date) ? date : 0;
 }
 
+function updateReviewToggles(container) {
+    container.querySelectorAll('.g-review-card').forEach((card) => {
+        const text = card.querySelector('.g-review-text');
+        const toggle = card.querySelector('.g-review-toggle');
+        if (!text || !toggle) return;
+
+        const expanded = card.classList.contains('is-expanded');
+        toggle.hidden = !expanded && text.scrollHeight <= text.clientHeight + 1;
+    });
+}
+
+function bindReviewInteractions(container) {
+    let drag = null;
+    let suppressClick = false;
+    let resizeFrame;
+
+    const finishDrag = (event) => {
+        if (!drag || (event.pointerId !== undefined && event.pointerId !== drag.pointerId)) return;
+
+        const pointerId = drag.pointerId;
+        const wasDragging = drag.moved;
+        drag = null;
+
+        if (container.hasPointerCapture?.(pointerId)) {
+            container.releasePointerCapture(pointerId);
+        }
+        container.classList.remove('is-dragging');
+
+        if (wasDragging) {
+            suppressClick = true;
+            setTimeout(() => { suppressClick = false; }, 0);
+        }
+    };
+
+    container.addEventListener('dragstart', (event) => event.preventDefault());
+
+    container.addEventListener('pointerdown', (event) => {
+        if (event.pointerType !== 'mouse' || event.button !== 0) return;
+        if (event.target.closest('a, button')) return;
+
+        drag = {
+            pointerId: event.pointerId,
+            startX: event.clientX,
+            startScroll: container.scrollLeft,
+            moved: false,
+        };
+    });
+
+    container.addEventListener('pointermove', (event) => {
+        if (!drag || event.pointerId !== drag.pointerId) return;
+
+        const delta = event.clientX - drag.startX;
+        if (!drag.moved && Math.abs(delta) < 6) return;
+
+        if (!drag.moved) {
+            drag.moved = true;
+            container.classList.add('is-dragging');
+            if (container.setPointerCapture) {
+                container.setPointerCapture(event.pointerId);
+            }
+        }
+        container.scrollLeft = drag.startScroll - delta;
+    });
+
+    container.addEventListener('pointerup', finishDrag);
+    container.addEventListener('pointercancel', finishDrag);
+    container.addEventListener('lostpointercapture', finishDrag);
+
+    container.addEventListener('click', (event) => {
+        if (suppressClick) {
+            event.preventDefault();
+            event.stopPropagation();
+            suppressClick = false;
+            return;
+        }
+
+        const toggle = event.target.closest('.g-review-toggle');
+        if (!toggle || !container.contains(toggle)) return;
+
+        const card = toggle.closest('.g-review-card');
+        if (!card) return;
+
+        const expanded = card.classList.toggle('is-expanded');
+        toggle.setAttribute('aria-expanded', String(expanded));
+        toggle.textContent = expanded ? 'Tutup' : 'Baca selengkapnya';
+        updateReviewToggles(container);
+    });
+
+    window.addEventListener('resize', () => {
+        cancelAnimationFrame(resizeFrame);
+        resizeFrame = requestAnimationFrame(() => updateReviewToggles(container));
+    }, { passive: true });
+}
+
 export async function loadTestimonials() {
     const section = document.getElementById('testimonialsSection');
     const container = document.getElementById('testimonialsContainer');
@@ -406,12 +500,13 @@ export async function loadTestimonials() {
         }
 
         section.style.display = 'block';
-        container.innerHTML = selected.map((review) => {
+        container.innerHTML = selected.map((review, index) => {
             const nama = review.nama || 'Anonim';
             const teks = String(review.teks || '').trim();
             const relativeDate = formatRelativeDate(review.tanggal || review.createdAt);
             const dateTime = String(review.tanggal || review.createdAt || '').slice(0, 10);
             const profileUrl = safeHttpUrl(review.ulasanUrl);
+            const textId = `g-review-text-${index}`;
             const nameMarkup = profileUrl
                 ? `<a class="g-review-name" href="${escapeHtml(profileUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Lihat ulasan ${escapeHtml(nama)} di Google">${escapeHtml(nama)}</a>`
                 : `<span class="g-review-name">${escapeHtml(nama)}</span>`;
@@ -419,15 +514,18 @@ export async function loadTestimonials() {
             return `
                 <article class="g-review-card">
                     <div class="g-review-top">
-                        <img class="g-review-avatar" src="${escapeHtml(reviewAvatar(review))}" alt="" loading="lazy" referrerpolicy="no-referrer" data-avatar-name="${escapeHtml(nama)}" />
+                        <img class="g-review-avatar" src="${escapeHtml(reviewAvatar(review))}" alt="" loading="lazy" referrerpolicy="no-referrer" draggable="false" data-avatar-name="${escapeHtml(nama)}" />
                         <div class="g-review-byline">
                             ${nameMarkup}
-                            ${relativeDate && dateTime ? `<time class="g-review-date" datetime="${escapeHtml(dateTime)}">${escapeHtml(relativeDate)}</time>` : ''}
-                            ${renderStars(review.rating)}
+                            <div class="g-review-meta">
+                                ${relativeDate && dateTime ? `<time class="g-review-date" datetime="${escapeHtml(dateTime)}">${escapeHtml(relativeDate)}</time>` : ''}
+                                ${renderStars(review.rating)}
+                            </div>
                         </div>
                         <span class="g-review-badge" aria-hidden="true">G</span>
                     </div>
-                    <p class="g-review-text">${escapeHtml(teks)}</p>
+                    <p class="g-review-text" id="${textId}">${escapeHtml(teks)}</p>
+                    <button class="g-review-toggle" type="button" aria-expanded="false" aria-controls="${textId}" hidden>Baca selengkapnya</button>
                 </article>
             `;
         }).join('');
@@ -437,6 +535,16 @@ export async function loadTestimonials() {
                 img.src = generateAvatar(img.dataset.avatarName || '?');
             }, { once: true });
         });
+
+        updateReviewToggles(container);
+        if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(() => updateReviewToggles(container));
+        }
+
+        if (container.dataset.reviewInteractions !== 'true') {
+            container.dataset.reviewInteractions = 'true';
+            bindReviewInteractions(container);
+        }
     } catch (error) {
         console.error('Error loading testimonials:', error);
         section.style.display = 'none';
