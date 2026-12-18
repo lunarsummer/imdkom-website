@@ -1,7 +1,7 @@
 import { fetchCollection, fetchDoc, createDoc, updateDocument, deleteDocument, setDocument, sortByOrder, nextOrder, nowISO } from "../lib/db.js";
 import { moveOrder, applyOrderUpdates } from "../lib/reorder.js";
 import { escapeHtml, fmtDateID } from "../lib/format.js";
-import { val, setVal, isChecked, setChecked, go } from "../lib/dom.js";
+import { val, setVal, isChecked, setChecked, go, numberOr } from "../lib/dom.js";
 import { refreshIcons } from "../components/icons.js";
 import { toast } from "../components/ui.js";
 import { confirmAction } from "../components/modal.js";
@@ -76,7 +76,7 @@ export default {
     const paint = () => {
       grid.innerHTML = rows.length
         ? rows.map((item, index) => card(item, { index, total: rows.length })).join("")
-        : `<div class="empty" style="grid-column:1/-1;"><div class="empty-icon"><i data-lucide="message-square"></i></div><strong>Belum ada testimoni</strong><p>Tambahkan testimoni pertama pelanggan.</p></div>`;
+        : `<div class="empty" style="grid-column:1/-1;"><div class="empty-icon"><i data-lucide="message-square"></i></div><strong>Belum ada testimoni</strong><p>Tambahkan testimoni pertama pelanggan.</p><a class="btn btn-primary" href="#/testimonials/new" style="margin-top:8px;"><i data-lucide="plus"></i> Tambah Testimoni</a></div>`;
       refreshIcons();
     };
     const load = async () => {
@@ -128,6 +128,8 @@ export default {
       const ok = await confirmAction({
         title: "Impor ulasan Google",
         message: `Menambahkan atau memperbarui ${GOOGLE_REVIEWS.length} ulasan Google. Testimoni lain tidak dihapus.`,
+        confirmLabel: "Impor",
+        danger: false,
       });
       if (!ok) return;
       try {

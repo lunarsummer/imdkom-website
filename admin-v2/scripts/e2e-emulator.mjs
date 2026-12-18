@@ -410,6 +410,35 @@ async function main() {
         return { removed: match.length };
       })()`);
       record("ui:testimonial-cleanup", cleanup.removed >= 1, cleanup);
+
+      const importReady = await waitFor("!!document.getElementById('importGoogleBtn')", 10000);
+      if (importReady) {
+        await evaluate("document.getElementById('importGoogleBtn').click()");
+        const importModal = await waitFor(
+          "!!document.querySelector('.modal-overlay.open [data-confirm]')",
+          5000
+        );
+        const importModalState = await evaluate(`(() => {
+          const overlay = document.querySelector('.modal-overlay.open');
+          const confirm = overlay?.querySelector('[data-confirm]');
+          const cancel = overlay?.querySelector('[data-cancel]');
+          const state = {
+            confirm: confirm?.textContent.trim(),
+            cancel: cancel?.textContent.trim(),
+            danger: confirm?.classList.contains('btn-danger') === true,
+          };
+          cancel?.click();
+          return state;
+        })()`);
+        record(
+          "ui:testimonial-import-modal",
+          importModal &&
+            importModalState.confirm === "Impor" &&
+            importModalState.cancel === "Batal" &&
+            importModalState.danger === false,
+          importModalState
+        );
+      }
     }
 
     await evaluate(`location.hash = '#/registrations/reg-seed-1'`);
