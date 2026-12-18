@@ -1,169 +1,432 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="robots" content="noindex, nofollow" />
-  <title>Sedang Maintenance | IMDKOM Yogyakarta</title>
-  <style>
-    :root {
-      --brand: #0059ff;
-      --brand-deep: #003bb3;
-      --ink: #0f172a;
-      --muted: #64748b;
-      --line: #e2e8f0;
-      --surface: #ffffff;
-      --bg: #f8fafc;
-    }
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#0d0d0d" />
+    <title>Sedang Maintenance | IMDKOM Yogyakarta</title>
 
-    * { box-sizing: border-box; }
+    <link rel="icon" href="/assets/images/favicon.ico" type="image/x-icon" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    html, body {
-      margin: 0;
-      min-height: 100%;
-    }
+    <style>
+        :root {
+            --bg: #ffffff;
+            --soft: #f6f6f5;
+            --ink: #0d0d0d;
+            --body: #232830;
+            --muted: #5b6169;
+            --line: #e4e4e2;
+            --line-dark: #262626;
+            --accent: #0059ff;
+            --accent-dark: #0040c0;
+            --accent-light: #6ea3ff;
+            --black: #0d0d0d;
+        }
 
-    body {
-      display: grid;
-      place-items: center;
-      min-height: 100vh;
-      padding: 24px;
-      background:
-        radial-gradient(circle at 15% 10%, rgba(0, 89, 255, 0.12), transparent 32rem),
-        radial-gradient(circle at 85% 90%, rgba(0, 89, 255, 0.08), transparent 28rem),
-        var(--bg);
-      color: var(--ink);
-      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      line-height: 1.6;
-    }
+        * { box-sizing: border-box; }
 
-    .maintenance-card {
-      width: min(100%, 34rem);
-      padding: clamp(28px, 6vw, 48px);
-      border: 1px solid var(--line);
-      border-radius: 24px;
-      background: var(--surface);
-      box-shadow: 0 24px 70px rgba(15, 23, 42, 0.08);
-      text-align: center;
-    }
+        html, body {
+            margin: 0;
+            min-height: 100%;
+        }
 
-    .brand-logo {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      margin-bottom: 24px;
-    }
+        body {
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            background: var(--bg);
+            color: var(--body);
+            font-family: 'Poppins', system-ui, -apple-system, "Segoe UI", sans-serif;
+            line-height: 1.7;
+        }
 
-    .brand-logo img {
-      display: block;
-      width: auto;
-      height: 48px;
-    }
+        .ant {
+            font-family: 'Anton', 'Arial Narrow', sans-serif;
+            font-weight: 400;
+            letter-spacing: 0.02em;
+            text-transform: uppercase;
+        }
 
-    .status-icon {
-      display: grid;
-      place-items: center;
-      width: 64px;
-      height: 64px;
-      margin: 0 auto 20px;
-      border-radius: 18px;
-      background: rgba(0, 89, 255, 0.1);
-      color: var(--brand);
-    }
+        .container {
+            width: 100%;
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 0 1.25rem;
+        }
 
-    .status-icon svg {
-      width: 30px;
-      height: 30px;
-    }
+        :focus-visible {
+            outline: 3px solid var(--accent);
+            outline-offset: 2px;
+            border-radius: 3px;
+        }
 
-    .eyebrow {
-      margin: 0 0 8px;
-      color: var(--brand);
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-    }
+        ::selection {
+            background: var(--accent);
+            color: #ffffff;
+        }
 
-    h1 {
-      margin: 0 0 12px;
-      font-size: clamp(24px, 5vw, 32px);
-      line-height: 1.2;
-      letter-spacing: -0.03em;
-    }
+        /* ============ HEADER ============ */
+        .site-head {
+            background: #ffffff;
+            border-bottom: 1px solid #e5e7eb;
+        }
 
-    #maintenanceMessage {
-      margin: 0 auto 24px;
-      max-width: 28rem;
-      color: var(--muted);
-      font-size: 15px;
-      white-space: pre-line;
-    }
+        .head-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            min-height: 57px;
+        }
 
-    .button {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      min-height: 44px;
-      padding: 0 20px;
-      border: 0;
-      border-radius: 12px;
-      background: var(--brand);
-      color: #fff;
-      font: inherit;
-      font-size: 14px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: background 0.2s ease, transform 0.2s ease;
-    }
+        .brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.75rem;
+            color: inherit;
+            text-decoration: none;
+        }
 
-    .button:hover { background: var(--brand-deep); }
-    .button:active { transform: translateY(1px); }
+        .brand img {
+            display: block;
+            width: auto;
+            height: 1.75rem;
+        }
 
-    .helper {
-      margin: 16px 0 0;
-      color: var(--muted);
-      font-size: 12px;
-    }
+        .brand-tagline {
+            display: none;
+            color: var(--muted);
+            font-size: 0.875rem;
+            line-height: 1.4;
+        }
 
-    .footer {
-      margin-top: 24px;
-      padding-top: 18px;
-      border-top: 1px solid var(--line);
-      color: var(--muted);
-      font-size: 12px;
-    }
-  </style>
+        .head-note {
+            color: var(--muted);
+            font-size: 0.72rem;
+            font-weight: 600;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        @media (min-width: 1280px) {
+            .brand-tagline { display: inline; }
+        }
+
+        /* ============ HERO ============ */
+        .maint-hero {
+            flex: 1;
+            position: relative;
+            background: var(--soft);
+            background-image: radial-gradient(#deded9 1px, transparent 1px);
+            background-size: 24px 24px;
+            color: var(--ink);
+        }
+
+        .hero-grid {
+            display: grid;
+            grid-template-columns: 1.1fr 0.9fr;
+            gap: 3rem;
+            align-items: center;
+            padding-top: 4rem;
+            padding-bottom: 4.5rem;
+        }
+
+        .hero-grid > * { min-width: 0; }
+
+        .hero-title {
+            margin: 0 0 1.5rem;
+            color: var(--ink);
+            font-size: clamp(2.5rem, 9.5vw, 5.2rem);
+            line-height: 0.98;
+            text-wrap: balance;
+        }
+
+        .hero-title .accent { color: var(--accent); }
+
+        .hero-sub {
+            max-width: 33rem;
+            margin: 0;
+            color: var(--muted);
+            font-size: 0.98rem;
+            line-height: 1.75;
+            text-wrap: pretty;
+        }
+
+        #maintenanceMessage {
+            margin: 0;
+            overflow-wrap: anywhere;
+            white-space: pre-line;
+        }
+
+        /* ============ STATUS PANEL ============ */
+        .status-panel {
+            background: #ffffff;
+            border: 1px solid var(--line);
+            border-top: 3px solid var(--ink);
+            border-radius: 4px;
+            padding: 1.5rem;
+            box-shadow: 0 18px 44px rgba(13, 13, 13, 0.08);
+        }
+
+        .panel-label {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            margin: 0;
+            padding-bottom: 0.75rem;
+            border-bottom: 1px solid var(--line);
+            color: var(--muted);
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+        }
+
+        .panel-state {
+            color: var(--accent);
+            font-size: 0.72rem;
+            letter-spacing: 0.1em;
+            white-space: nowrap;
+        }
+
+        .panel-row {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 0.9rem 0;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .panel-row-title {
+            margin: 0;
+            color: var(--ink);
+            font-size: 1.05rem;
+            line-height: 1.25;
+        }
+
+        .panel-row-note {
+            margin: 0.2rem 0 0;
+            color: var(--muted);
+            font-size: 0.75rem;
+        }
+
+        .panel-row-type {
+            flex-shrink: 0;
+            padding: 0.3rem 0.6rem;
+            border: 1px solid var(--line);
+            border-radius: 4px;
+            color: var(--body);
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        .panel-row-type.is-active {
+            border-color: var(--accent);
+            color: var(--accent-dark);
+        }
+
+        .panel-action {
+            margin-top: 1.1rem;
+        }
+
+        .btn-reload {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            min-height: 46px;
+            padding: 0.85rem 1.5rem;
+            border: 1px solid var(--ink);
+            border-radius: 999px;
+            background: var(--ink);
+            color: #ffffff;
+            font: inherit;
+            font-size: 0.78rem;
+            font-weight: 600;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+        }
+
+        .btn-reload:hover {
+            background: #262626;
+            border-color: #262626;
+            transform: translateY(-1px);
+        }
+
+        .btn-reload:active { transform: translateY(0); }
+
+        .panel-foot {
+            margin: 0.9rem 0 0;
+            color: var(--muted);
+            font-size: 0.76rem;
+            line-height: 1.6;
+            text-align: center;
+            text-wrap: pretty;
+        }
+
+        /* ============ STRIP ============ */
+        .role-strip {
+            background: var(--black);
+            padding: 0.75rem 0;
+        }
+
+        .role-strip p {
+            margin: 0;
+            padding: 0 1rem;
+            color: #d4d4d4;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.03em;
+            text-align: center;
+        }
+
+        /* ============ FOOTER ============ */
+        .site-footer {
+            background: var(--black);
+            color: #c9c9c9;
+            padding: 2rem 0;
+        }
+
+        .footer-inner {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+
+        .footer-brand {
+            margin: 0;
+            color: #ffffff;
+            font-size: 1.5rem;
+            line-height: 1.1;
+        }
+
+        .footer-sub {
+            margin: 0.25rem 0 0;
+            color: #8f8f8f;
+            font-size: 0.75rem;
+        }
+
+        .footer-copy {
+            margin: 0;
+            color: #8f8f8f;
+            font-size: 0.75rem;
+        }
+
+        @media (max-width: 1023px) {
+            .hero-grid {
+                grid-template-columns: 1fr;
+                gap: 2.25rem;
+                padding-top: 3.25rem;
+                padding-bottom: 3.5rem;
+            }
+
+            .status-panel { max-width: 480px; }
+        }
+
+        @media (max-width: 520px) {
+            .hero-title { font-size: clamp(2.25rem, 12vw, 3.1rem); }
+            .hero-sub { font-size: 0.92rem; }
+            .head-note { font-size: 0.66rem; }
+            .status-panel { padding: 1.15rem; }
+            .panel-label { letter-spacing: 0.14em; }
+            .panel-row { gap: 0.75rem; }
+            .panel-row-title { font-size: 0.95rem; }
+            .panel-row-type {
+                padding: 0.25rem 0.45rem;
+                font-size: 0.64rem;
+                letter-spacing: 0.08em;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .btn-reload { transition: none; }
+        }
+    </style>
 </head>
 <body>
-  <main class="maintenance-card">
-    <div class="brand-logo">
-      <img src="/assets/images/logo/imdkom.svg" alt="IMDKOM Yogyakarta" />
-    </div>
-    <div class="status-icon" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
-      </svg>
-    </div>
-    <p class="eyebrow">Pemeliharaan Sistem</p>
-    <h1>Website sedang dalam perbaikan</h1>
-    <p id="maintenanceMessage">Kami sedang melakukan pemeliharaan untuk meningkatkan layanan. Silakan coba kembali beberapa saat lagi.</p>
-    <button class="button" type="button" onclick="window.location.reload()">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
-        <path d="M21 3v6h-6"></path>
-      </svg>
-      Coba Muat Ulang
-    </button>
-    <p class="helper">Halaman akan memuat ulang otomatis dalam 60 detik.</p>
-    <p class="footer">IMDKOM Yogyakarta &copy; <span id="year">2026</span></p>
-  </main>
-  <script>
-    document.getElementById("year").textContent = new Date().getFullYear();
-    window.setTimeout(function () {
-      window.location.reload();
-    }, 60000);
-  </script>
+    <header class="site-head">
+        <div class="container head-inner">
+            <a href="/" class="brand" aria-label="IMDKOM Yogyakarta">
+                <img src="/assets/images/logo/imd.svg" alt="IMDKOM — Kursus & Service Komputer Yogyakarta" loading="eager" />
+                <span class="brand-tagline">Kursus &amp; Pelatihan · Computer Service</span>
+            </a>
+            <span class="head-note">Maintenance</span>
+        </div>
+    </header>
+
+    <main class="maint-hero">
+        <div class="container hero-grid">
+            <div class="hero-copy">
+                <h1 class="hero-title ant">Website sedang<br><span class="accent">dirawat.</span></h1>
+                <div class="hero-sub">
+                    <p id="maintenanceMessage">Kami sedang melakukan pemeliharaan untuk meningkatkan layanan. Silakan coba kembali beberapa saat lagi.</p>
+                </div>
+            </div>
+
+            <aside class="status-panel" aria-label="Status layanan">
+                <p class="panel-label">Status Layanan <span class="panel-state">Maintenance</span></p>
+                <div class="panel-row">
+                    <div>
+                        <p class="panel-row-title ant">Situs Utama</p>
+                        <p class="panel-row-note">Halaman publik sedang diperbarui</p>
+                    </div>
+                    <span class="panel-row-type">Dirawat</span>
+                </div>
+                <div class="panel-row">
+                    <div>
+                        <p class="panel-row-title ant">Halaman Pembayaran</p>
+                        <p class="panel-row-note">Checkout dan konfirmasi pembayaran</p>
+                    </div>
+                    <span class="panel-row-type is-active">Tersedia</span>
+                </div>
+                <div class="panel-row">
+                    <div>
+                        <p class="panel-row-title ant">Cek Status Pesanan</p>
+                        <p class="panel-row-note">Lacak progres servis dan pendaftaran</p>
+                    </div>
+                    <span class="panel-row-type is-active">Tersedia</span>
+                </div>
+                <div class="panel-action">
+                    <button class="btn-reload" type="button" onclick="window.location.reload()">Muat Ulang Halaman</button>
+                </div>
+                <p class="panel-foot">Halaman akan memuat ulang otomatis setiap 60 detik.</p>
+            </aside>
+        </div>
+
+        <div class="role-strip" aria-hidden="true">
+            <p>Kursus &amp; Pelatihan · Service Komputer · Rakit Komputer · Yogyakarta</p>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="container footer-inner">
+            <div>
+                <p class="footer-brand ant">IMDKOM</p>
+                <p class="footer-sub">Kursus &amp; Pelatihan · Service Komputer</p>
+            </div>
+            <p class="footer-copy">&copy; <span id="year">2026</span> IMDKOM Yogyakarta</p>
+        </div>
+    </footer>
+
+    <script>
+        document.getElementById("year").textContent = new Date().getFullYear();
+        window.setTimeout(function () {
+            window.location.reload();
+        }, 60000);
+    </script>
 </body>
 </html>
