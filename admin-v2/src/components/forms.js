@@ -122,6 +122,12 @@ export function formActions({ saveLabel = "Simpan", backHref, backLabel = "Kemba
     </div>`;
 }
 
+export function orderButtons(id, { canUp = true, canDown = true } = {}) {
+  return `
+    <button class="icon-btn" type="button" data-move="up" data-id="${escapeAttr(id)}" title="Naik" ${canUp ? "" : "disabled"}><i data-lucide="arrow-up"></i></button>
+    <button class="icon-btn" type="button" data-move="down" data-id="${escapeAttr(id)}" title="Turun" ${canDown ? "" : "disabled"}><i data-lucide="arrow-down"></i></button>`;
+}
+
 export function mountListEditor(container, { values = [], placeholder = "Tambah item" } = {}) {
   const items = values.length ? [...values] : [""];
 

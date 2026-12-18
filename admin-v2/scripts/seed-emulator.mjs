@@ -404,6 +404,8 @@ export async function seedEmulator() {
       radiusGratis: 5,
       biayaDasar: 0,
       biayaPerKm: 0,
+      maintenanceMode: false,
+      maintenanceMessage: "",
       updatedAt: now,
     },
     "landingPage/content": {

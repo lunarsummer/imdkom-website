@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Sedang Maintenance | IMDKOM Yogyakarta</title>
+  <style>
+    :root {
+      --brand: #0059ff;
+      --brand-deep: #003bb3;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --surface: #ffffff;
+      --bg: #f8fafc;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+    }
+
+    body {
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      padding: 24px;
+      background:
+        radial-gradient(circle at 15% 10%, rgba(0, 89, 255, 0.12), transparent 32rem),
+        radial-gradient(circle at 85% 90%, rgba(0, 89, 255, 0.08), transparent 28rem),
+        var(--bg);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.6;
+    }
+
+    .maintenance-card {
+      width: min(100%, 34rem);
+      padding: clamp(28px, 6vw, 48px);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      background: var(--surface);
+      box-shadow: 0 24px 70px rgba(15, 23, 42, 0.08);
+      text-align: center;
+    }
+
+    .brand-logo {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 24px;
+    }
+
+    .brand-logo img {
+      display: block;
+      width: auto;
+      height: 48px;
+    }
+
+    .status-icon {
+      display: grid;
+      place-items: center;
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 20px;
+      border-radius: 18px;
+      background: rgba(0, 89, 255, 0.1);
+      color: var(--brand);
+    }
+
+    .status-icon svg {
+      width: 30px;
+      height: 30px;
+    }
+
+    .eyebrow {
+      margin: 0 0 8px;
+      color: var(--brand);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: clamp(24px, 5vw, 32px);
+      line-height: 1.2;
+      letter-spacing: -0.03em;
+    }
+
+    #maintenanceMessage {
+      margin: 0 auto 24px;
+      max-width: 28rem;
+      color: var(--muted);
+      font-size: 15px;
+      white-space: pre-line;
+    }
+
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 20px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--brand);
+      color: #fff;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s ease, transform 0.2s ease;
+    }
+
+    .button:hover { background: var(--brand-deep); }
+    .button:active { transform: translateY(1px); }
+
+    .helper {
+      margin: 16px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .footer {
+      margin-top: 24px;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <main class="maintenance-card">
+    <div class="brand-logo">
+      <img src="/assets/images/logo/imdkom.svg" alt="IMDKOM Yogyakarta" />
+    </div>
+    <div class="status-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
+      </svg>
+    </div>
+    <p class="eyebrow">Pemeliharaan Sistem</p>
+    <h1>Website sedang dalam perbaikan</h1>
+    <p id="maintenanceMessage">Kami sedang melakukan pemeliharaan untuk meningkatkan layanan. Silakan coba kembali beberapa saat lagi.</p>
+    <button class="button" type="button" onclick="window.location.reload()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+        <path d="M21 3v6h-6"></path>
+      </svg>
+      Coba Muat Ulang
+    </button>
+    <p class="helper">Halaman akan memuat ulang otomatis dalam 60 detik.</p>
+    <p class="footer">IMDKOM Yogyakarta &copy; <span id="year">2026</span></p>
+  </main>
+  <script>
+    document.getElementById("year").textContent = new Date().getFullYear();
+    window.setTimeout(function () {
+      window.location.reload();
+    }, 60000);
+  </script>
+</body>
+</html>

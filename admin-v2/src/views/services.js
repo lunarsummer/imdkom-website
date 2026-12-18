@@ -1,10 +1,11 @@
-import { fetchCollection, fetchDoc, createDoc, updateDocument, deleteDocument, sortByOrder, nowISO, SERVICE_LABELS } from "../lib/db.js";
+import { fetchCollection, fetchDoc, createDoc, updateDocument, deleteDocument, sortByOrder, nextOrder, nowISO, SERVICE_LABELS } from "../lib/db.js";
+import { moveOrder, applyOrderUpdates } from "../lib/reorder.js";
 import { escapeHtml, formatRupiah } from "../lib/format.js";
-import { val, setVal, isChecked, setChecked, go, numberOr } from "../lib/dom.js";
+import { val, setVal, isChecked, setChecked, go } from "../lib/dom.js";
 import { refreshIcons } from "../components/icons.js";
 import { toast } from "../components/ui.js";
 import { confirmAction } from "../components/modal.js";
-import { field, selectField, checkboxField, imageField, wireImageField, thumb, attachRupiahMask, rupiahOrEmpty, parseRupiah } from "../components/forms.js";
+import { field, selectField, checkboxField, imageField, wireImageField, thumb, attachRupiahMask, rupiahOrEmpty, orderButtons } from "../components/forms.js";
 
 const SLUGS = [
   { value: "laptop", label: "laptop — Service Laptop" },
@@ -15,7 +16,7 @@ const SLUGS = [
   { value: "sparepart", label: "sparepart — Sparepart" },
 ];
 
-function row(item) {
+function row(item, index, total) {
   return `
     <tr>
       <td data-label="Urutan"><span class="mono">${escapeHtml(item.order ?? 1)}</span></td>
@@ -29,6 +30,7 @@ function row(item) {
       <td data-label="Status"><span class="stamp ${item.aktif !== false ? "stamp-ok" : "stamp-gray"}">${item.aktif !== false ? "Aktif" : "Nonaktif"}</span></td>
       <td data-label="Aksi">
         <div class="row-actions">
+          ${orderButtons(item.id, { canUp: index > 0, canDown: index < total - 1 })}
           <a class="icon-btn" href="#/services/${encodeURIComponent(item.id)}" title="Edit"><i data-lucide="pencil"></i></a>
           <button class="icon-btn danger" type="button" data-del="${escapeHtml(item.id)}" title="Hapus"><i data-lucide="trash-2"></i></button>
         </div>
@@ -65,20 +67,40 @@ export default {
   async mount() {
     refreshIcons();
     const body = document.getElementById("servicesBody");
+    let rows = [];
+    const paint = () => {
+      body.innerHTML = rows.length
+        ? rows.map((item, index) => row(item, index, rows.length)).join("")
+        : `<tr><td colspan="7"><div class="empty" style="border:0;"><div class="empty-icon"><i data-lucide="wrench"></i></div><strong>Belum ada layanan</strong><p>Tambahkan layanan pertama.</p></div></td></tr>`;
+      refreshIcons();
+    };
     const load = async () => {
       try {
-        const rows = sortByOrder(await fetchCollection("services"));
-        body.innerHTML = rows.length
-          ? rows.map(row).join("")
-          : `<tr><td colspan="7"><div class="empty" style="border:0;"><div class="empty-icon"><i data-lucide="wrench"></i></div><strong>Belum ada layanan</strong><p>Tambahkan layanan pertama.</p></div></td></tr>`;
+        rows = sortByOrder(await fetchCollection("services"));
+        paint();
       } catch (error) {
         console.error(error);
         body.innerHTML = `<tr><td colspan="7"><div class="empty" style="border:0;"><div class="empty-icon"><i data-lucide="alert-circle"></i></div><strong>Gagal memuat</strong><p>Periksa koneksi.</p></div></td></tr>`;
+        refreshIcons();
       }
-      refreshIcons();
     };
 
     body.addEventListener("click", async (event) => {
+      const move = event.target.closest("[data-move]");
+      if (move) {
+        try {
+          const updates = await moveOrder("services", rows, move.dataset.id, move.dataset.move);
+          if (updates) {
+            rows = sortByOrder(applyOrderUpdates(rows, updates));
+            paint();
+          }
+        } catch (error) {
+          console.error(error);
+          toast("Gagal mengubah urutan", "err");
+        }
+        return;
+      }
+
       const btn = event.target.closest("[data-del]");
       if (!btn) return;
       const ok = await confirmAction({
@@ -89,7 +111,8 @@ export default {
       try {
         await deleteDocument("services", btn.dataset.del);
         toast("Layanan dihapus");
-        load();
+        rows = rows.filter((item) => item.id !== btn.dataset.del);
+        paint();
       } catch (error) {
         console.error(error);
         toast("Gagal menghapus", "err");
@@ -118,7 +141,6 @@ export const form = {
                 ${field({ label: "Kategori *", id: "kategori", required: true, placeholder: "Service Laptop" })}
                 ${field({ label: "Icon (Lucide)", id: "icon", placeholder: "laptop, monitor, printer", value: "wrench" })}
                 ${field({ label: "Harga Mulai", id: "hargaMulai", placeholder: "Rp 100.000" })}
-                ${field({ label: "Urutan Tampil", id: "order", type: "number", value: 1, min: 1, step: 1 })}
                 ${field({ label: "Deskripsi Singkat", id: "deskripsiSingkat", type: "textarea", rows: 2, span: true })}
                 ${field({ label: "Deskripsi", id: "deskripsi", type: "textarea", rows: 4, span: true })}
                 ${field({ label: "Pricelist URL", id: "pricelistUrl", span: true, placeholder: "Kosongkan untuk otomatis dari slug" })}
@@ -159,7 +181,6 @@ export const form = {
           }
           setVal("slug", existing.slug);
           setVal("hargaMulai", existing.hargaMulai || "");
-          setVal("order", existing.order ?? 1);
           setChecked("aktif", existing.aktif !== false);
         }
       } catch (error) {
@@ -180,6 +201,17 @@ export const form = {
         toast("Nama, slug, dan kategori wajib diisi", "err");
         return;
       }
+      let order = 1;
+      if (id) {
+        const current = await fetchDoc("services", id);
+        order = current?.order ?? 1;
+      } else {
+        try {
+          order = nextOrder(await fetchCollection("services"));
+        } catch (error) {
+          console.error(error);
+        }
+      }
       const payload = {
         nama,
         slug: slugValue.toLowerCase(),
@@ -190,7 +222,7 @@ export const form = {
         pricelistUrl: val("pricelistUrl").trim(),
         hargaMulai: rupiahOrEmpty(val("hargaMulai")),
         gambar: val("gambar").trim(),
-        order: numberOr("order", 1),
+        order,
         aktif: isChecked("aktif"),
         updatedAt: nowISO(),
       };

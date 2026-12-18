@@ -1,10 +1,11 @@
-import { fetchCollection, fetchDoc, createDoc, setDocument, updateDocument, deleteDocument, nowISO } from "../lib/db.js";
+import { fetchCollection, fetchDoc, setDocument, updateDocument, deleteDocument, sortByOrder, nextOrder, nowISO } from "../lib/db.js";
+import { moveOrder, applyOrderUpdates } from "../lib/reorder.js";
 import { escapeHtml } from "../lib/format.js";
-import { val, setVal, isChecked, setChecked, go, numberOr } from "../lib/dom.js";
+import { val, setVal, isChecked, setChecked, go } from "../lib/dom.js";
 import { refreshIcons } from "../components/icons.js";
 import { toast } from "../components/ui.js";
 import { confirmAction, openModal, closeModal } from "../components/modal.js";
-import { field, selectField } from "../components/forms.js";
+import { field, selectField, orderButtons } from "../components/forms.js";
 
 const CATEGORIES = [
   { value: "cpu", label: "CPU" },
@@ -79,7 +80,7 @@ function specSummary(item) {
     .join(" · ");
 }
 
-function row(item) {
+function row(item, position = { index: 0, total: 1 }) {
   return `
     <tr>
       <td data-label="Urutan"><span class="mono">${escapeHtml(item.order ?? 1)}</span></td>
@@ -93,6 +94,7 @@ function row(item) {
       <td data-label="Status"><span class="stamp ${item.aktif !== false ? "stamp-ok" : "stamp-gray"}">${item.aktif !== false ? "Aktif" : "Nonaktif"}</span></td>
       <td data-label="Aksi">
         <div class="row-actions">
+          ${orderButtons(item.id, { canUp: position.index > 0, canDown: position.index < position.total - 1 })}
           <a class="icon-btn" href="#/pc-components/${encodeURIComponent(item.id)}" title="Edit"><i data-lucide="pencil"></i></a>
           <button class="icon-btn danger" type="button" data-del="${escapeHtml(item.id)}" title="Hapus"><i data-lucide="trash-2"></i></button>
         </div>
@@ -149,6 +151,17 @@ export default {
     const paint = () => {
       const cat = filter.value;
       const q = search.value.trim().toLowerCase();
+      const groups = new Map();
+      rows.forEach((item) => {
+        if (!groups.has(item.kategori)) groups.set(item.kategori, []);
+        groups.get(item.kategori).push(item);
+      });
+      const positions = new Map();
+      groups.forEach((group) => {
+        sortByOrder(group).forEach((item, index) => {
+          positions.set(item.id, { index, total: group.length });
+        });
+      });
       const list = rows
         .filter((r) => (cat ? r.kategori === cat : true))
         .filter((r) =>
@@ -163,13 +176,36 @@ export default {
           return (Number(a.order) || 1) - (Number(b.order) || 1);
         });
       body.innerHTML = list.length
-        ? list.map(row).join("")
+        ? list.map((item) => row(item, positions.get(item.id))).join("")
         : `<tr><td colspan="7"><div class="empty" style="border:0;"><div class="empty-icon"><i data-lucide="cpu"></i></div><strong>Belum ada komponen</strong><p>Tambahkan komponen pertama.</p></div></td></tr>`;
       meta.textContent = `${list.length} komponen`;
       refreshIcons();
     };
 
     body.addEventListener("click", async (event) => {
+      const move = event.target.closest("[data-move]");
+      if (move) {
+        const item = rows.find((entry) => entry.id === move.dataset.id);
+        if (!item) return;
+        try {
+          const updates = await moveOrder(
+            "pc_components",
+            rows,
+            move.dataset.id,
+            move.dataset.move,
+            (entry) => entry.kategori === item.kategori
+          );
+          if (updates) {
+            rows = applyOrderUpdates(rows, updates);
+            paint();
+          }
+        } catch (error) {
+          console.error(error);
+          toast("Gagal mengubah urutan", "err");
+        }
+        return;
+      }
+
       const btn = event.target.closest("[data-del]");
       if (!btn) return;
       const ok = await confirmAction({
@@ -297,7 +333,6 @@ export const form = {
                 ${field({ label: "ID Dokumen *", id: "docId", required: true, placeholder: "cpu-i5-13400", help: "Format: kategori-nama. Tidak bisa diubah saat edit." })}
                 ${field({ label: "Nama Komponen *", id: "nama", required: true, placeholder: "Intel Core i5-13400" })}
                 ${field({ label: "Brand", id: "brand", placeholder: "Intel" })}
-                ${field({ label: "Urutan Tampil", id: "order", type: "number", value: 1, min: 1, step: 1 })}
                 <div class="field"><label>Tampilkan</label><label class="checkline" style="height:38px;"><input type="checkbox" id="aktif" checked /> Aktif</label></div>
               </div>
             </div>
@@ -328,6 +363,7 @@ export const form = {
     const id = ctx.params?.id || null;
     const kategori = document.getElementById("kategori");
     const docId = document.getElementById("docId");
+    let existing = null;
 
     const showSpec = () => {
       document.querySelectorAll("[data-spec-section]").forEach((section) => {
@@ -337,7 +373,7 @@ export const form = {
 
     if (id) {
       try {
-        const existing = await fetchDoc("pc_components", id);
+        existing = await fetchDoc("pc_components", id);
         if (existing) {
           document.getElementById("formTitle").textContent = "Edit Komponen";
           setVal("kategori", existing.kategori);
@@ -345,7 +381,6 @@ export const form = {
           docId.disabled = true;
           setVal("nama", existing.nama);
           setVal("brand", existing.brand);
-          setVal("order", existing.order ?? 1);
           setChecked("aktif", existing.aktif !== false);
           const spec = existing.spesifikasi || {};
           const section = document.querySelector(`[data-spec-section="${existing.kategori}"]`);
@@ -398,11 +433,22 @@ export const form = {
         }
       });
 
+      let order = existing?.order ?? 1;
+      if (!id) {
+        try {
+          order = nextOrder(
+            await fetchCollection("pc_components"),
+            (entry) => entry.kategori === cat
+          );
+        } catch (error) {
+          console.error(error);
+        }
+      }
       const payload = {
         kategori: cat,
         nama,
         brand: val("brand").trim(),
-        order: numberOr("order", 1),
+        order,
         aktif: isChecked("aktif"),
         spesifikasi: spec,
         updatedAt: nowISO(),

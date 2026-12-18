@@ -9,6 +9,7 @@ import {
   updateDoc,
   deleteDoc,
   query,
+  writeBatch,
 } from "./firebase.js";
 
 export function nowISO() {
@@ -51,6 +52,23 @@ export function sortByOrder(rows) {
       "id"
     );
   });
+}
+
+export function nextOrder(rows, inScope = () => true) {
+  return (
+    rows
+      .filter(inScope)
+      .reduce((max, row) => Math.max(max, Number(row.order) || 0), 0) + 1
+  );
+}
+
+export async function updateOrders(name, updates) {
+  if (!updates.length) return;
+  const batch = writeBatch(db);
+  updates.forEach(({ id, order }) => {
+    batch.update(doc(db, name, id), { order });
+  });
+  await batch.commit();
 }
 
 export const SERVICE_LABELS = {

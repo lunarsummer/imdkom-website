@@ -25,6 +25,12 @@
 # ============================================================
 # EDGE FUNCTIONS
 # ============================================================
+# Mode maintenance global - didaftarkan paling awal agar bisa
+# menghentikan request publik sebelum OG function berjalan.
+[[edge_functions]]
+  path = "/*"
+  function = "maintenance"
+
 [[edge_functions]]
   path = "/karir.html"
   function = "lowongan"

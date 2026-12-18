@@ -1,10 +1,11 @@
-import { fetchCollection, fetchDoc, createDoc, updateDocument, deleteDocument, nowISO, DOC_SERVICE_LABELS } from "../lib/db.js";
+import { fetchCollection, fetchDoc, createDoc, updateDocument, deleteDocument, sortByOrder, nextOrder, nowISO, DOC_SERVICE_LABELS } from "../lib/db.js";
+import { moveOrder, applyOrderUpdates } from "../lib/reorder.js";
 import { escapeHtml } from "../lib/format.js";
-import { val, setVal, isChecked, setChecked, go, numberOr } from "../lib/dom.js";
+import { val, setVal, isChecked, setChecked, go } from "../lib/dom.js";
 import { refreshIcons } from "../components/icons.js";
 import { toast } from "../components/ui.js";
 import { confirmAction } from "../components/modal.js";
-import { field, selectField, mountGallery } from "../components/forms.js";
+import { field, selectField, mountGallery, orderButtons } from "../components/forms.js";
 import { optimizeCloudinaryUrl } from "../lib/cloudinary.js";
 
 const SERVICE_OPTIONS = [
@@ -21,7 +22,7 @@ function cover(doc) {
   return (Array.isArray(doc.gambarList) && doc.gambarList[0]) || doc.gambar || "";
 }
 
-function card(doc) {
+function card(doc, position = { index: 0, total: 1 }) {
   const photos = Array.isArray(doc.gambarList) ? doc.gambarList : doc.gambar ? [doc.gambar] : [];
   const url = cover(doc);
   return `
@@ -40,6 +41,7 @@ function card(doc) {
         <div class="media-foot">
           <span class="mono" style="color:var(--faint);">Urutan ${escapeHtml(doc.order ?? 1)}</span>
           <div class="row-actions">
+            ${orderButtons(doc.id, { canUp: position.index > 0, canDown: position.index < position.total - 1 })}
             <a class="icon-btn" href="#/documentations/${encodeURIComponent(doc.id)}" title="Edit"><i data-lucide="pencil"></i></a>
             <button class="icon-btn danger" type="button" data-del="${escapeHtml(doc.id)}" title="Hapus"><i data-lucide="trash-2"></i></button>
           </div>
@@ -83,20 +85,54 @@ export default {
 
     const paint = () => {
       const slug = filter.value;
-      const filtered = slug ? rows.filter((r) => r.serviceSlug === slug) : rows;
+      const groups = new Map();
+      rows.forEach((item) => {
+        if (!groups.has(item.serviceSlug)) groups.set(item.serviceSlug, []);
+        groups.get(item.serviceSlug).push(item);
+      });
+      const positions = new Map();
+      groups.forEach((group) => {
+        sortByOrder(group).forEach((item, index) => {
+          positions.set(item.id, { index, total: group.length });
+        });
+      });
+      const filtered = slug ? rows.filter((r) => r.serviceSlug === slug) : [...rows];
       filtered.sort((a, b) => {
         const s = String(a.serviceSlug || "").localeCompare(String(b.serviceSlug || ""));
         if (s !== 0) return s;
         return (Number(a.order) || 1) - (Number(b.order) || 1);
       });
       grid.innerHTML = filtered.length
-        ? filtered.map(card).join("")
+        ? filtered.map((item) => card(item, positions.get(item.id))).join("")
         : `<div class="empty" style="grid-column:1/-1;"><div class="empty-icon"><i data-lucide="image"></i></div><strong>Belum ada dokumentasi</strong><p>Tambahkan dokumentasi pertama.</p></div>`;
       meta.textContent = `${filtered.length} dokumentasi`;
       refreshIcons();
     };
 
     grid.addEventListener("click", async (event) => {
+      const move = event.target.closest("[data-move]");
+      if (move) {
+        const item = rows.find((entry) => entry.id === move.dataset.id);
+        if (!item) return;
+        try {
+          const updates = await moveOrder(
+            "documentations",
+            rows,
+            move.dataset.id,
+            move.dataset.move,
+            (entry) => entry.serviceSlug === item.serviceSlug
+          );
+          if (updates) {
+            rows = applyOrderUpdates(rows, updates);
+            paint();
+          }
+        } catch (error) {
+          console.error(error);
+          toast("Gagal mengubah urutan", "err");
+        }
+        return;
+      }
+
       const btn = event.target.closest("[data-del]");
       if (!btn) return;
       const ok = await confirmAction({
@@ -144,7 +180,6 @@ export const form = {
                 ${selectField({ label: "Layanan *", id: "serviceSlug", required: true, options: SERVICE_OPTIONS, placeholder: "Pilih layanan" })}
                 ${field({ label: "Nama Dokumentasi *", id: "nama", required: true, placeholder: "Contoh: Servis laptop mati total" })}
                 ${field({ label: "Keterangan", id: "keterangan", type: "textarea", rows: 2, span: true })}
-                ${field({ label: "Urutan Tampil", id: "order", type: "number", value: 1, min: 1, step: 1 })}
                 <div class="field"><label>Tampilkan</label><label class="checkline" style="height:38px;"><input type="checkbox" id="aktif" checked /> Aktif di website</label></div>
               </div>
               <div class="field" data-gallery="gambarList" style="margin-top:4px;">
@@ -178,7 +213,6 @@ export const form = {
           setVal("serviceSlug", existing.serviceSlug);
           setVal("nama", existing.nama);
           setVal("keterangan", existing.keterangan);
-          setVal("order", existing.order ?? 1);
           setChecked("aktif", existing.aktif !== false);
         }
       } catch (error) {
@@ -208,12 +242,23 @@ export const form = {
         toast("Minimal satu foto dokumentasi", "err");
         return;
       }
+      let order = existing?.order ?? 1;
+      if (!id) {
+        try {
+          order = nextOrder(
+            await fetchCollection("documentations"),
+            (entry) => entry.serviceSlug === serviceSlug
+          );
+        } catch (error) {
+          console.error(error);
+        }
+      }
       const payload = {
         serviceSlug,
         nama,
         keterangan: val("keterangan").trim(),
         gambarList: images,
-        order: numberOr("order", 1),
+        order,
         aktif: isChecked("aktif"),
         updatedAt: nowISO(),
       };

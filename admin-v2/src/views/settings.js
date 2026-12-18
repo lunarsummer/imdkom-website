@@ -1,9 +1,9 @@
 import { fetchDoc, setDocument, nowISO } from "../lib/db.js";
 import { escapeHtml } from "../lib/format.js";
-import { val, setVal, go } from "../lib/dom.js";
+import { val, setVal, isChecked, setChecked, go } from "../lib/dom.js";
 import { refreshIcons } from "../components/icons.js";
 import { toast } from "../components/ui.js";
-import { field } from "../components/forms.js";
+import { field, checkboxField } from "../components/forms.js";
 
 function tariffPreview(radius, base, perKm) {
   const distances = [5, 10, 15, 20];
@@ -56,6 +56,16 @@ export default {
           </section>
 
           <section class="form-card">
+            <div class="form-card-head"><div><h2>Mode Maintenance</h2><p>Tutup halaman publik sementara tanpa menghentikan admin, aset, maupun webhook pembayaran.</p></div></div>
+            <div class="form-card-body">
+              <div class="form-grid">
+                ${checkboxField({ label: "Aktifkan mode maintenance", id: "maintenanceMode", help: "Halaman publik akan menampilkan halaman pemeliharaan. Tracking, payment-success, dan webhook DOKU tetap dapat diakses." })}
+                ${field({ label: "Pesan Maintenance", id: "maintenanceMessage", type: "textarea", rows: 3, span: true, placeholder: "Kami sedang melakukan pemeliharaan...", attrs: 'maxlength="300"' })}
+              </div>
+            </div>
+          </section>
+
+          <section class="form-card">
             <div class="form-card-head"><div><h2>Tarif Service Panggil</h2><p>Dasar perhitungan biaya kunjungan.</p></div></div>
             <div class="form-card-body">
               <div class="form-grid">
@@ -96,6 +106,8 @@ export default {
         setVal("jamOperasional", data.jamOperasional);
         setVal("googleMaps", data.googleMaps);
         setVal("npsn", data.npsn || data.izinDiknas || "K0560748");
+        setVal("maintenanceMessage", data.maintenanceMessage || "");
+        setChecked("maintenanceMode", data.maintenanceMode === true);
         setVal("radiusGratis", data.radiusGratis ?? 5);
         setVal("biayaDasar", data.biayaDasar ?? 0);
         setVal("biayaPerKm", data.biayaPerKm ?? 0);
@@ -136,6 +148,8 @@ export default {
             jamOperasional: val("jamOperasional").trim(),
             googleMaps: val("googleMaps").trim(),
             npsn: val("npsn").trim(),
+            maintenanceMode: isChecked("maintenanceMode"),
+            maintenanceMessage: val("maintenanceMessage").trim().slice(0, 300),
             radiusGratis: radius,
             biayaDasar: base,
             biayaPerKm: perKm,

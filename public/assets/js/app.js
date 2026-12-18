@@ -481,34 +481,33 @@ export async function loadTestimonials() {
 
         snapshot.forEach((docSnap) => {
             const data = docSnap.data();
-            if (String(data.sumber || '').toLowerCase() !== 'google') return;
             reviews.push({ id: docSnap.id, ...data });
         });
 
         reviews.sort((a, b) => {
-            const ratingDiff = (Number(b.rating) || 0) - (Number(a.rating) || 0);
-            if (ratingDiff !== 0) return ratingDiff;
+            const orderDiff = (Number(a.order) || 1) - (Number(b.order) || 1);
+            if (orderDiff !== 0) return orderDiff;
             const timeDiff = reviewTimestamp(b) - reviewTimestamp(a);
             if (timeDiff !== 0) return timeDiff;
-            return (Number(a.order) || 0) - (Number(b.order) || 0);
+            return (Number(b.rating) || 0) - (Number(a.rating) || 0);
         });
 
-        const selected = reviews.slice(0, 7);
-        if (!selected.length) {
+        if (!reviews.length) {
             section.style.display = 'none';
             return;
         }
 
         section.style.display = 'block';
-        container.innerHTML = selected.map((review, index) => {
+        container.innerHTML = reviews.map((review, index) => {
             const nama = review.nama || 'Anonim';
             const teks = String(review.teks || '').trim();
             const relativeDate = formatRelativeDate(review.tanggal || review.createdAt);
             const dateTime = String(review.tanggal || review.createdAt || '').slice(0, 10);
             const profileUrl = safeHttpUrl(review.ulasanUrl);
+            const isGoogle = String(review.sumber || '').toLowerCase() === 'google';
             const textId = `g-review-text-${index}`;
             const nameMarkup = profileUrl
-                ? `<a class="g-review-name" href="${escapeHtml(profileUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Lihat ulasan ${escapeHtml(nama)} di Google">${escapeHtml(nama)}</a>`
+                ? `<a class="g-review-name" href="${escapeHtml(profileUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Lihat ulasan ${escapeHtml(nama)}">${escapeHtml(nama)}</a>`
                 : `<span class="g-review-name">${escapeHtml(nama)}</span>`;
 
             return `
@@ -522,7 +521,7 @@ export async function loadTestimonials() {
                                 ${renderStars(review.rating)}
                             </div>
                         </div>
-                        <span class="g-review-badge" aria-hidden="true">G</span>
+                        <span class="g-review-badge" aria-hidden="true">${isGoogle ? 'G' : 'U'}</span>
                     </div>
                     <p class="g-review-text" id="${textId}">${escapeHtml(teks)}</p>
                     <button class="g-review-toggle" type="button" aria-expanded="false" aria-controls="${textId}" hidden>Baca selengkapnya</button>

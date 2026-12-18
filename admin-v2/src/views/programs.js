@@ -1,10 +1,11 @@
-import { fetchCollection, fetchDoc, createDoc, updateDocument, deleteDocument, sortByOrder, nowISO } from "../lib/db.js";
+import { fetchCollection, fetchDoc, createDoc, updateDocument, deleteDocument, sortByOrder, nextOrder, nowISO } from "../lib/db.js";
+import { moveOrder, applyOrderUpdates } from "../lib/reorder.js";
 import { escapeHtml, formatRupiah } from "../lib/format.js";
 import { val, setVal, isChecked, setChecked, go, numberOr } from "../lib/dom.js";
 import { refreshIcons } from "../components/icons.js";
 import { toast } from "../components/ui.js";
 import { confirmAction } from "../components/modal.js";
-import { field, selectField, checkboxField, imageField, wireImageField, thumb, mountListEditor, attachRupiahMask, rupiahOrEmpty } from "../components/forms.js";
+import { field, selectField, checkboxField, imageField, wireImageField, thumb, mountListEditor, attachRupiahMask, rupiahOrEmpty, orderButtons } from "../components/forms.js";
 import { updateDocument as updateSub } from "../lib/db.js";
 import { auth } from "../lib/firebase.js";
 
@@ -24,7 +25,7 @@ const LEVEL = [
   { value: "Mahir", label: "Mahir" },
 ];
 
-function row(item) {
+function row(item, index, total) {
   return `
     <tr>
       <td data-label="Urutan"><span class="mono">${escapeHtml(item.order ?? 1)}</span></td>
@@ -38,6 +39,7 @@ function row(item) {
       <td data-label="Status"><span class="stamp ${item.aktif !== false ? "stamp-ok" : "stamp-gray"}">${item.aktif !== false ? "Aktif" : "Nonaktif"}</span></td>
       <td data-label="Aksi">
         <div class="row-actions">
+          ${orderButtons(item.id, { canUp: index > 0, canDown: index < total - 1 })}
           <a class="icon-btn" href="#/programs/${encodeURIComponent(item.id)}" title="Edit"><i data-lucide="pencil"></i></a>
           <button class="icon-btn danger" type="button" data-del="${escapeHtml(item.id)}" title="Hapus"><i data-lucide="trash-2"></i></button>
         </div>
@@ -74,20 +76,40 @@ export default {
   async mount() {
     refreshIcons();
     const body = document.getElementById("programsBody");
+    let rows = [];
+    const paint = () => {
+      body.innerHTML = rows.length
+        ? rows.map((item, index) => row(item, index, rows.length)).join("")
+        : `<tr><td colspan="7"><div class="empty" style="border:0;"><div class="empty-icon"><i data-lucide="book-open"></i></div><strong>Belum ada program</strong><p>Tambahkan program pertama.</p></div></td></tr>`;
+      refreshIcons();
+    };
     const load = async () => {
       try {
-        const rows = sortByOrder(await fetchCollection("programs"));
-        body.innerHTML = rows.length
-          ? rows.map(row).join("")
-          : `<tr><td colspan="7"><div class="empty" style="border:0;"><div class="empty-icon"><i data-lucide="book-open"></i></div><strong>Belum ada program</strong><p>Tambahkan program pertama.</p></div></td></tr>`;
+        rows = sortByOrder(await fetchCollection("programs"));
+        paint();
       } catch (error) {
         console.error(error);
         body.innerHTML = `<tr><td colspan="7"><div class="empty" style="border:0;"><div class="empty-icon"><i data-lucide="alert-circle"></i></div><strong>Gagal memuat</strong><p>Periksa koneksi.</p></div></td></tr>`;
+        refreshIcons();
       }
-      refreshIcons();
     };
 
     body.addEventListener("click", async (event) => {
+      const move = event.target.closest("[data-move]");
+      if (move) {
+        try {
+          const updates = await moveOrder("programs", rows, move.dataset.id, move.dataset.move);
+          if (updates) {
+            rows = sortByOrder(applyOrderUpdates(rows, updates));
+            paint();
+          }
+        } catch (error) {
+          console.error(error);
+          toast("Gagal mengubah urutan", "err");
+        }
+        return;
+      }
+
       const btn = event.target.closest("[data-del]");
       if (!btn) return;
       const ok = await confirmAction({
@@ -98,7 +120,8 @@ export default {
       try {
         await deleteDocument("programs", btn.dataset.del);
         toast("Program dihapus");
-        load();
+        rows = rows.filter((item) => item.id !== btn.dataset.del);
+        paint();
       } catch (error) {
         console.error(error);
         toast("Gagal menghapus", "err");
@@ -129,7 +152,6 @@ export const form = {
                 ${field({ label: "Deskripsi", id: "deskripsi", type: "textarea", rows: 4, span: true })}
                 ${field({ label: "Harga", id: "harga", placeholder: "Rp 1.500.000" })}
                 ${field({ label: "Durasi", id: "durasi", placeholder: "3 bulan" })}
-                ${field({ label: "Urutan Tampil", id: "order", type: "number", value: 1, min: 1, step: 1 })}
                 ${selectField({ label: "Level", id: "level", options: LEVEL })}
                 ${field({ label: "Total Pertemuan", id: "totalPertemuan", type: "number", min: 1, step: 1 })}
                 ${field({ label: "Jam per Sesi", id: "jamPerSesi", type: "number", min: 0.5, step: 0.5 })}
@@ -211,7 +233,6 @@ export const form = {
       ["nama", "kategori", "deskripsiSingkat", "deskripsi", "durasi", "level", "harga", "hargaPromo", "labelPromo", "hargaPromoPrivat", "gambar"].forEach((key) =>
         setVal(key, data[key] ?? "")
       );
-      setVal("order", data.order ?? 1);
       setVal("totalPertemuan", data.totalPertemuan ?? "");
       setVal("jamPerSesi", data.jamPerSesi ?? "");
       setVal("persenPrivat", data.persenPrivat ?? 25);
@@ -267,6 +288,14 @@ export const form = {
         toast("Aktifkan minimal satu kelas", "err");
         return;
       }
+      let order = existing?.order ?? 1;
+      if (!id) {
+        try {
+          order = nextOrder(await fetchCollection("programs"));
+        } catch (error) {
+          console.error(error);
+        }
+      }
       const payload = {
         nama,
         kategori,
@@ -274,7 +303,7 @@ export const form = {
         deskripsiSingkat: val("deskripsiSingkat").trim(),
         harga: rupiahOrEmpty(val("harga")),
         durasi: val("durasi").trim(),
-        order: numberOr("order", 1),
+        order,
         materi,
         benefit,
         gambar: val("gambar").trim(),

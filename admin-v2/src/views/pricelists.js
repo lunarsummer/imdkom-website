@@ -1,10 +1,11 @@
-import { fetchCollection, fetchDoc, createDoc, updateDocument, deleteDocument, nowISO, serviceLabel } from "../lib/db.js";
+import { fetchCollection, fetchDoc, createDoc, updateDocument, deleteDocument, sortByOrder, nextOrder, nowISO, serviceLabel } from "../lib/db.js";
+import { moveOrder, applyOrderUpdates } from "../lib/reorder.js";
 import { escapeHtml } from "../lib/format.js";
-import { val, setVal, isChecked, setChecked, go, numberOr } from "../lib/dom.js";
+import { val, setVal, isChecked, setChecked, go } from "../lib/dom.js";
 import { refreshIcons } from "../components/icons.js";
 import { toast } from "../components/ui.js";
 import { confirmAction } from "../components/modal.js";
-import { field, selectField, checkboxField } from "../components/forms.js";
+import { field, selectField, orderButtons } from "../components/forms.js";
 
 const SERVICE_OPTIONS = [
   { value: "laptop", label: "Service Laptop" },
@@ -48,7 +49,7 @@ function priceCell(item) {
   return `<span class="cell-strong">Rp ${main.toLocaleString("id-ID")}</span>`;
 }
 
-function row(item) {
+function row(item, position = { index: 0, total: 1 }) {
   return `
     <tr>
       <td data-label="Layanan"><span class="stamp stamp-info">${escapeHtml(serviceLabel(item.serviceSlug))}</span></td>
@@ -62,6 +63,7 @@ function row(item) {
       <td data-label="Status"><span class="stamp ${item.aktif !== false ? "stamp-ok" : "stamp-gray"}">${item.aktif !== false ? "Aktif" : "Nonaktif"}</span></td>
       <td data-label="Aksi">
         <div class="row-actions">
+          ${orderButtons(item.id, { canUp: position.index > 0, canDown: position.index < position.total - 1 })}
           <a class="icon-btn" href="#/pricelists/${encodeURIComponent(item.id)}" title="Edit"><i data-lucide="pencil"></i></a>
           <button class="icon-btn danger" type="button" data-del="${escapeHtml(item.id)}" title="Hapus"><i data-lucide="trash-2"></i></button>
         </div>
@@ -109,8 +111,22 @@ export default {
     const meta = document.getElementById("priceMeta");
     let rows = [];
 
+    const scopeKey = (item) => `${item.serviceSlug || ""}::${item.kategori || ""}`;
+
     const paint = () => {
       const slug = filter.value;
+      const groups = new Map();
+      rows.forEach((item) => {
+        const key = scopeKey(item);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(item);
+      });
+      const positions = new Map();
+      groups.forEach((group) => {
+        sortByOrder(group).forEach((item, index) => {
+          positions.set(item.id, { index, total: group.length });
+        });
+      });
       const list = (slug ? rows.filter((r) => r.serviceSlug === slug) : [...rows]).sort((a, b) => {
         const s = String(a.serviceSlug || "").localeCompare(String(b.serviceSlug || ""));
         if (s !== 0) return s;
@@ -119,13 +135,36 @@ export default {
         return (Number(a.order) || 1) - (Number(b.order) || 1);
       });
       body.innerHTML = list.length
-        ? list.map(row).join("")
+        ? list.map((item) => row(item, positions.get(item.id))).join("")
         : `<tr><td colspan="7"><div class="empty" style="border:0;"><div class="empty-icon"><i data-lucide="tag"></i></div><strong>Belum ada item harga</strong><p>Tambahkan item pricelist pertama.</p></div></td></tr>`;
       meta.textContent = `${list.length} item`;
       refreshIcons();
     };
 
     body.addEventListener("click", async (event) => {
+      const move = event.target.closest("[data-move]");
+      if (move) {
+        const item = rows.find((entry) => entry.id === move.dataset.id);
+        if (!item) return;
+        try {
+          const updates = await moveOrder(
+            "pricelists",
+            rows,
+            move.dataset.id,
+            move.dataset.move,
+            (entry) => scopeKey(entry) === scopeKey(item)
+          );
+          if (updates) {
+            rows = applyOrderUpdates(rows, updates);
+            paint();
+          }
+        } catch (error) {
+          console.error(error);
+          toast("Gagal mengubah urutan", "err");
+        }
+        return;
+      }
+
       const btn = event.target.closest("[data-del]");
       if (!btn) return;
       const ok = await confirmAction({
@@ -178,7 +217,6 @@ export const form = {
               ${field({ label: "Harga Promo (Rp)", id: "hargaPromo", type: "number", min: 0, step: 1000, placeholder: "Kosongkan jika tidak ada" })}
               ${selectField({ label: "Estimasi", id: "estimasi", options: ESTIMASI, placeholder: "Pilih estimasi" })}
               ${selectField({ label: "Garansi", id: "garansi", options: GARANSI, placeholder: "Pilih garansi" })}
-              ${field({ label: "Urutan Tampil", id: "order", type: "number", value: 1, min: 1, step: 1 })}
               <div class="field"><label>Tampilkan</label><label class="checkline" style="height:38px;"><input type="checkbox" id="aktif" checked /> Aktif di website</label></div>
             </div>
           </div></section>
@@ -199,7 +237,6 @@ export const form = {
           ["serviceSlug", "kategori", "nama", "deskripsi", "harga", "hargaPromo", "estimasi", "garansi"].forEach((key) =>
             setVal(key, existing[key] ?? "")
           );
-          setVal("order", existing.order ?? 1);
           setChecked("aktif", existing.aktif !== false);
           ["estimasi", "garansi"].forEach((key) => {
             const el = document.getElementById(key);
@@ -229,6 +266,20 @@ export const form = {
         return;
       }
       const promoRaw = val("hargaPromo");
+      let order = 1;
+      if (id) {
+        const current = await fetchDoc("pricelists", id);
+        order = current?.order ?? 1;
+      } else {
+        try {
+          order = nextOrder(
+            await fetchCollection("pricelists"),
+            (entry) => entry.serviceSlug === serviceSlug && (entry.kategori || "") === kategori
+          );
+        } catch (error) {
+          console.error(error);
+        }
+      }
       const payload = {
         serviceSlug,
         kategori,
@@ -238,7 +289,7 @@ export const form = {
         hargaPromo: promoRaw === "" ? null : Number(promoRaw),
         estimasi: val("estimasi"),
         garansi: val("garansi"),
-        order: numberOr("order", 1),
+        order,
         aktif: isChecked("aktif"),
         updatedAt: nowISO(),
       };

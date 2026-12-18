@@ -218,6 +218,74 @@ async function main() {
       });
     }
 
+    await evaluate(`location.hash = '#/programs'`);
+    const listReady = await waitFor(
+      "document.querySelectorAll('#programsBody [data-move]').length >= 4",
+      12000
+    );
+    record("ui:program-order-controls", listReady);
+    if (listReady) {
+      await evaluate(
+        "document.querySelector('[data-move=\"down\"][data-id=\"prog-seed-1\"]')?.click()"
+      );
+      const moved = await waitFor(`(async () => {
+        const db = await import('/src/lib/db.js');
+        const rows = await db.fetchCollection('programs');
+        const first = rows.find((r) => r.id === 'prog-seed-1');
+        return first?.order === 2 && rows.some((r) => r.id !== 'prog-seed-1' && r.order === 1);
+      })()`, 12000);
+      record("ui:program-reorder-down", moved);
+      await waitFor(
+        "!!document.querySelector('#programsBody [data-move=\"up\"][data-id=\"prog-seed-1\"]:not([disabled])')",
+        5000
+      );
+      await evaluate(
+        "document.querySelector('[data-move=\"up\"][data-id=\"prog-seed-1\"]')?.click()"
+      );
+      const restored = await waitFor(`(async () => {
+        const db = await import('/src/lib/db.js');
+        const first = await db.fetchDoc('programs', 'prog-seed-1');
+        return first?.order === 1;
+      })()`, 12000);
+      record("ui:program-reorder-restore", restored);
+    }
+
+    await evaluate(`location.hash = '#/settings'`);
+    const maintenanceFormReady = await waitFor(
+      "!!document.getElementById('maintenanceMode') && String(document.getElementById('whatsapp')?.value || '').length > 0",
+      15000
+    );
+    record("ui:maintenance-setting-form", maintenanceFormReady);
+    if (maintenanceFormReady) {
+      await evaluate(`(() => {
+        const mode = document.getElementById('maintenanceMode');
+        mode.checked = true;
+        mode.dispatchEvent(new Event('change', { bubbles: true }));
+        const message = document.getElementById('maintenanceMessage');
+        message.value = 'E2E maintenance';
+        message.dispatchEvent(new Event('input', { bubbles: true }));
+        document.getElementById('saveBtn').click();
+        return true;
+      })()`);
+      const maintenanceSaved = await waitFor(`(async () => {
+        const db = await import('/src/lib/db.js');
+        const s = await db.fetchDoc('settings', 'general');
+        return s?.maintenanceMode === true && s?.maintenanceMessage === 'E2E maintenance';
+      })()`, 12000);
+      record("ui:maintenance-setting-save", maintenanceSaved);
+      const maintenanceRestored = await evaluate(`(async () => {
+        const db = await import('/src/lib/db.js');
+        await db.setDocument('settings', 'general', {
+          maintenanceMode: false,
+          maintenanceMessage: '',
+          updatedAt: db.nowISO(),
+        }, true);
+        const s = await db.fetchDoc('settings', 'general');
+        return s?.maintenanceMode === false && s?.maintenanceMessage === '';
+      })()`);
+      record("ui:maintenance-setting-restore", maintenanceRestored);
+    }
+
     await evaluate(`location.hash = '#/registrations'`);
     const exportUiReady = await waitFor("!!document.getElementById('exportBtn')", 12000);
     record("ui:export-button", exportUiReady);
@@ -323,6 +391,17 @@ async function main() {
         15000
       );
       record("ui:testimonial-create", saved);
+      const createdOrder = await evaluate(`(async () => {
+        const db = await import('/src/lib/db.js');
+        const rows = await db.fetchCollection('testimonials');
+        const match = rows.find((r) => r.nama === 'UI E2E Testimonial');
+        return match ? match.order : null;
+      })()`);
+      record(
+        "ui:testimonial-auto-order",
+        Number.isInteger(createdOrder) && createdOrder >= 2,
+        { order: createdOrder }
+      );
       const cleanup = await evaluate(`(async () => {
         const db = await import('/src/lib/db.js');
         const rows = await db.fetchCollection('testimonials');

@@ -1,10 +1,11 @@
-import { fetchCollection, fetchDoc, createDoc, updateDocument, deleteDocument, sortByOrder, nowISO } from "../lib/db.js";
+import { fetchCollection, fetchDoc, createDoc, updateDocument, deleteDocument, sortByOrder, nextOrder, nowISO } from "../lib/db.js";
+import { moveOrder, applyOrderUpdates } from "../lib/reorder.js";
 import { escapeHtml, fmtDateID } from "../lib/format.js";
-import { val, setVal, isChecked, setChecked, go, numberOr } from "../lib/dom.js";
+import { val, setVal, isChecked, setChecked, go } from "../lib/dom.js";
 import { refreshIcons } from "../components/icons.js";
 import { toast } from "../components/ui.js";
 import { confirmAction } from "../components/modal.js";
-import { field, selectField, imageField, wireImageField, thumb } from "../components/forms.js";
+import { field, selectField, imageField, wireImageField, thumb, orderButtons } from "../components/forms.js";
 
 const TIPE = ["Full Time", "Part Time", "Freelance", "Magang", "Kontrak"];
 const KATEGORI = [
@@ -18,7 +19,7 @@ const KATEGORI = [
   "Lainnya",
 ];
 
-function row(job) {
+function row(job, index, total) {
   return `
     <tr>
       <td data-label="Urutan"><span class="mono">${escapeHtml(job.order ?? 1)}</span></td>
@@ -33,6 +34,7 @@ function row(job) {
       <td data-label="Status"><span class="stamp ${job.aktif !== false ? "stamp-ok" : "stamp-gray"}">${job.aktif !== false ? "Aktif" : "Nonaktif"}</span></td>
       <td data-label="Aksi">
         <div class="row-actions">
+          ${orderButtons(job.id, { canUp: index > 0, canDown: index < total - 1 })}
           <a class="icon-btn" href="#/jobs/${encodeURIComponent(job.id)}" title="Edit"><i data-lucide="pencil"></i></a>
           <button class="icon-btn danger" type="button" data-del="${escapeHtml(job.id)}" title="Hapus"><i data-lucide="trash-2"></i></button>
         </div>
@@ -69,20 +71,40 @@ export default {
   async mount() {
     refreshIcons();
     const body = document.getElementById("jobsBody");
+    let rows = [];
+    const paint = () => {
+      body.innerHTML = rows.length
+        ? rows.map((job, index) => row(job, index, rows.length)).join("")
+        : `<tr><td colspan="8"><div class="empty" style="border:0;"><div class="empty-icon"><i data-lucide="briefcase"></i></div><strong>Belum ada lowongan</strong><p>Tambahkan lowongan pertama.</p></div></td></tr>`;
+      refreshIcons();
+    };
     const load = async () => {
       try {
-        const rows = sortByOrder(await fetchCollection("jobs"));
-        body.innerHTML = rows.length
-          ? rows.map(row).join("")
-          : `<tr><td colspan="8"><div class="empty" style="border:0;"><div class="empty-icon"><i data-lucide="briefcase"></i></div><strong>Belum ada lowongan</strong><p>Tambahkan lowongan pertama.</p></div></td></tr>`;
+        rows = sortByOrder(await fetchCollection("jobs"));
+        paint();
       } catch (error) {
         console.error(error);
         body.innerHTML = `<tr><td colspan="8"><div class="empty" style="border:0;"><div class="empty-icon"><i data-lucide="alert-circle"></i></div><strong>Gagal memuat</strong><p>Periksa koneksi.</p></div></td></tr>`;
+        refreshIcons();
       }
-      refreshIcons();
     };
 
     body.addEventListener("click", async (event) => {
+      const move = event.target.closest("[data-move]");
+      if (move) {
+        try {
+          const updates = await moveOrder("jobs", rows, move.dataset.id, move.dataset.move);
+          if (updates) {
+            rows = sortByOrder(applyOrderUpdates(rows, updates));
+            paint();
+          }
+        } catch (error) {
+          console.error(error);
+          toast("Gagal mengubah urutan", "err");
+        }
+        return;
+      }
+
       const btn = event.target.closest("[data-del]");
       if (!btn) return;
       const ok = await confirmAction({
@@ -93,7 +115,8 @@ export default {
       try {
         await deleteDocument("jobs", btn.dataset.del);
         toast("Lowongan dihapus");
-        load();
+        rows = rows.filter((item) => item.id !== btn.dataset.del);
+        paint();
       } catch (error) {
         console.error(error);
         toast("Gagal menghapus", "err");
@@ -125,7 +148,6 @@ export const form = {
                 ${field({ label: "Lokasi", id: "lokasi", placeholder: "Yogyakarta (On-site)" })}
                 ${field({ label: "Gaji / Kompensasi", id: "gaji", placeholder: "Rp 3.500.000 – Rp 5.000.000", help: "Kosongkan jika dibicarakan saat interview." })}
                 ${field({ label: "Deadline Lamaran", id: "deadline", type: "date" })}
-                ${field({ label: "Urutan Tampil", id: "order", type: "number", value: 1, min: 1, step: 1 })}
                 <div class="field"><label>Tampilkan</label><label class="checkline" style="height:38px;"><input type="checkbox" id="aktif" checked /> Aktif di halaman karir</label></div>
                 ${field({ label: "Deskripsi Singkat", id: "deskripsiSingkat", type: "textarea", rows: 2, span: true, attrs: 'maxlength="200"' })}
                 ${field({ label: "Deskripsi Lengkap", id: "deskripsi", type: "textarea", rows: 3, span: true })}
@@ -157,7 +179,6 @@ export const form = {
           ["judul", "tipe", "kategori", "lokasi", "gaji", "deadline", "deskripsiSingkat", "deskripsi", "ketentuan", "tanggungJawab", "kriteria", "gambar"].forEach((key) =>
             setVal(key, existing[key] ?? "")
           );
-          setVal("order", existing.order ?? 1);
           setChecked("aktif", existing.aktif !== false);
         }
       } catch (error) {
@@ -176,6 +197,17 @@ export const form = {
         toast("Judul, tipe, dan kategori wajib diisi", "err");
         return;
       }
+      let order = 1;
+      if (id) {
+        const current = await fetchDoc("jobs", id);
+        order = current?.order ?? 1;
+      } else {
+        try {
+          order = nextOrder(await fetchCollection("jobs"));
+        } catch (error) {
+          console.error(error);
+        }
+      }
       const payload = {
         judul,
         tipe,
@@ -183,7 +215,7 @@ export const form = {
         lokasi: val("lokasi").trim(),
         gaji: val("gaji").trim(),
         deadline: val("deadline"),
-        order: numberOr("order", 1),
+        order,
         deskripsiSingkat: val("deskripsiSingkat").trim(),
         deskripsi: val("deskripsi").trim(),
         ketentuan: val("ketentuan").trim(),

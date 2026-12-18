@@ -1,10 +1,11 @@
-import { fetchCollection, fetchDoc, createDoc, updateDocument, deleteDocument, setDocument, sortByOrder, nowISO } from "../lib/db.js";
+import { fetchCollection, fetchDoc, createDoc, updateDocument, deleteDocument, setDocument, sortByOrder, nextOrder, nowISO } from "../lib/db.js";
+import { moveOrder, applyOrderUpdates } from "../lib/reorder.js";
 import { escapeHtml, fmtDateID } from "../lib/format.js";
-import { val, setVal, isChecked, setChecked, go, numberOr } from "../lib/dom.js";
+import { val, setVal, isChecked, setChecked, go } from "../lib/dom.js";
 import { refreshIcons } from "../components/icons.js";
 import { toast } from "../components/ui.js";
 import { confirmAction } from "../components/modal.js";
-import { field, selectField } from "../components/forms.js";
+import { field, selectField, orderButtons } from "../components/forms.js";
 import { GOOGLE_REVIEWS } from "../data/google-reviews.js";
 
 function starRow(rating) {
@@ -12,7 +13,7 @@ function starRow(rating) {
   return "★".repeat(count) + "☆".repeat(5 - count);
 }
 
-function card(item) {
+function card(item, position = { index: 0, total: 1 }) {
   const foto = item.foto
     ? item.foto.startsWith("http")
       ? item.foto
@@ -37,6 +38,7 @@ function card(item) {
           <span class="mono" style="color:var(--faint);">${escapeHtml(sumber)}${tanggal ? ` · ${escapeHtml(tanggal)}` : ""}</span>
           <span class="mono" style="color:var(--faint);">Urutan ${escapeHtml(item.order ?? 1)}</span>
           <div class="row-actions">
+            ${orderButtons(item.id, { canUp: position.index > 0, canDown: position.index < position.total - 1 })}
             <a class="icon-btn" href="#/testimonials/${encodeURIComponent(item.id)}" title="Edit"><i data-lucide="pencil"></i></a>
             <button class="icon-btn danger" type="button" data-del="${escapeHtml(item.id)}" title="Hapus"><i data-lucide="trash-2"></i></button>
           </div>
@@ -70,20 +72,40 @@ export default {
   async mount() {
     refreshIcons();
     const grid = document.getElementById("testiGrid");
+    let rows = [];
+    const paint = () => {
+      grid.innerHTML = rows.length
+        ? rows.map((item, index) => card(item, { index, total: rows.length })).join("")
+        : `<div class="empty" style="grid-column:1/-1;"><div class="empty-icon"><i data-lucide="message-square"></i></div><strong>Belum ada testimoni</strong><p>Tambahkan testimoni pertama pelanggan.</p></div>`;
+      refreshIcons();
+    };
     const load = async () => {
       try {
-        const rows = sortByOrder(await fetchCollection("testimonials"));
-        grid.innerHTML = rows.length
-          ? rows.map(card).join("")
-          : `<div class="empty" style="grid-column:1/-1;"><div class="empty-icon"><i data-lucide="message-square"></i></div><strong>Belum ada testimoni</strong><p>Tambahkan testimoni pertama pelanggan.</p></div>`;
+        rows = sortByOrder(await fetchCollection("testimonials"));
+        paint();
       } catch (error) {
         console.error(error);
         grid.innerHTML = `<div class="empty" style="grid-column:1/-1;"><div class="empty-icon"><i data-lucide="alert-circle"></i></div><strong>Gagal memuat</strong><p>Periksa koneksi.</p></div>`;
+        refreshIcons();
       }
-      refreshIcons();
     };
 
     grid.addEventListener("click", async (event) => {
+      const move = event.target.closest("[data-move]");
+      if (move) {
+        try {
+          const updates = await moveOrder("testimonials", rows, move.dataset.id, move.dataset.move);
+          if (updates) {
+            rows = sortByOrder(applyOrderUpdates(rows, updates));
+            paint();
+          }
+        } catch (error) {
+          console.error(error);
+          toast("Gagal mengubah urutan", "err");
+        }
+        return;
+      }
+
       const btn = event.target.closest("[data-del]");
       if (!btn) return;
       const ok = await confirmAction({
@@ -94,7 +116,8 @@ export default {
       try {
         await deleteDocument("testimonials", btn.dataset.del);
         toast("Testimoni dihapus");
-        load();
+        rows = rows.filter((item) => item.id !== btn.dataset.del);
+        paint();
       } catch (error) {
         console.error(error);
         toast("Gagal menghapus", "err");
@@ -109,15 +132,20 @@ export default {
       if (!ok) return;
       try {
         const updatedAt = nowISO();
+        const existingRows = await fetchCollection("testimonials");
+        const existingById = new Map(existingRows.map((item) => [item.id, item]));
+        let next = nextOrder(existingRows);
         await Promise.all(
-          GOOGLE_REVIEWS.map((review, index) =>
-            setDocument("testimonials", review.id, {
+          GOOGLE_REVIEWS.map((review) => {
+            const current = existingById.get(review.id);
+            const order = current?.order ?? next++;
+            return setDocument("testimonials", review.id, {
               ...review,
-              order: index + 1,
-              aktif: true,
+              order,
+              aktif: current ? current.aktif !== false : true,
               updatedAt,
-            })
-          )
+            });
+          })
         );
         toast(`${GOOGLE_REVIEWS.length} ulasan Google disimpan`);
         load();
@@ -156,7 +184,6 @@ export const form = {
                 ${field({ label: "URL Ulasan", id: "ulasanUrl", placeholder: "https://www.google.com/maps/contrib/...", help: "Opsional, untuk tautan profil atau ulasan asli." })}
                 ${field({ label: "Testimoni *", id: "teks", type: "textarea", rows: 5, required: true, span: true, attrs: 'maxlength="500"', help: '<span id="charCount">0/500</span> karakter' })}
                 ${field({ label: "Foto Pelanggan", id: "foto", placeholder: "assets/images/testimonials/user-1.jpg atau https://...", span: true, help: "Kosongkan untuk memakai avatar otomatis dari nama." })}
-                ${field({ label: "Urutan Tampil", id: "order", type: "number", value: 1, min: 1, step: 1 })}
                 <div class="field">
                   <label>Tampilkan</label>
                   <label class="checkline" style="height:38px;"><input type="checkbox" id="aktif" checked /> Aktif di website</label>
@@ -189,7 +216,6 @@ export const form = {
           setVal("ulasanUrl", existing.ulasanUrl);
           setVal("teks", existing.teks);
           setVal("foto", existing.foto);
-          setVal("order", existing.order ?? 1);
           setChecked("aktif", existing.aktif !== false);
         }
       } catch (error) {
@@ -213,6 +239,14 @@ export const form = {
         toast("Nama dan testimoni wajib diisi", "err");
         return;
       }
+      let order = existing?.order ?? 1;
+      if (!id) {
+        try {
+          order = nextOrder(await fetchCollection("testimonials"));
+        } catch (error) {
+          console.error(error);
+        }
+      }
       const payload = {
         nama,
         program: val("program").trim(),
@@ -222,7 +256,7 @@ export const form = {
         ulasanUrl: val("ulasanUrl").trim(),
         teks: isi.slice(0, 500),
         foto: val("foto").trim(),
-        order: numberOr("order", 1),
+        order,
         aktif: isChecked("aktif"),
         updatedAt: nowISO(),
       };
