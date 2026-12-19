@@ -1,100 +1,114 @@
 // ============================================================
-// NETLIFY EDGE FUNCTION - FINAL
+// NETLIFY EDGE FUNCTION — PROGRAM DETAIL META & CANONICAL
 // Path: /program-detail.html & /program-detail
 // ============================================================
+
+const PROJECT_ID = 'imdkomyk-9695a';
+const SITE_ORIGIN = 'https://imdkomputer.com';
+const FALLBACK_OG_IMAGE = 'https://imdkomputer.com/assets/images/logo/imdkom.svg';
 
 export default async (request, context) => {
     const url = new URL(request.url);
     const programId = url.searchParams.get('id');
-    const userAgent = request.headers.get('user-agent') || '';
-
-    // 1. Deteksi Crawler
-    const isCrawler = /WhatsApp|facebookexternalhit|Twitterbot|LinkedInBot|TelegramBot|Slackbot|Discordbot|Googlebot|bingbot/i.test(userAgent);
-
-    // 2. Jika bukan crawler atau tidak ada ID, lanjutkan request seperti biasa (jangan return apapun)
-    //    Ini akan membuat Netlify menyajikan file statis HTML asli.
-    if (!isCrawler || !programId) {
-        return; 
+    if (!programId) {
+        return;
     }
 
+    const canonical = `${SITE_ORIGIN}/program-detail?id=${encodeURIComponent(programId)}`;
+
     try {
-        // 3. Ambil Data dari Firestore
-        const projectId = 'imdkomyk-9695a';
-        const firestoreUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/programs/${programId}`;
-        
-        const firestoreRes = await fetch(firestoreUrl);
-        if (!firestoreRes.ok) {
-            // Jika gagal ambil data, biarkan Netlify menyajikan HTML asli
-            return; 
-        }
+        const pagePromise = context.next();
+        const fieldsPromise = fetch(
+            `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/programs/${encodeURIComponent(programId)}`
+        )
+            .then(async (response) => {
+                if (!response.ok) return null;
+                const data = await response.json();
+                return data.fields || null;
+            })
+            .catch(() => null);
 
-        const firestoreData = await firestoreRes.json();
-        const fields = firestoreData.fields || {};
-
-        const nama = fields.nama?.stringValue || 'Program Kursus';
-        const deskripsi = fields.deskripsiSingkat?.stringValue || fields.deskripsi?.stringValue || 'Program pelatihan di IMDKOM.';
-        const gambar = fields.gambar?.stringValue || '';
-
-        let ogImage = 'https://imdkomputer.com/assets/images/logo/imdkom.svg';
-        if (gambar && gambar.includes('cloudinary.com')) {
-            ogImage = gambar.replace('/upload/', '/upload/f_auto,q_auto,w_1200,h_630,c_fill/');
-        } else if (gambar) {
-            ogImage = gambar.startsWith('http') ? gambar : `https://imdkomputer.com/${gambar}`;
-        }
-
-        const pageTitle = `${nama} | IMDKOM Yogyakarta`;
-        const pageDesc = deskripsi.substring(0, 160);
-
-        // 4. AMBIL HTML ASLI MENGGUNAKAN context.next() (CARA YANG BENAR)
-        //    Ini mengambil file program-detail.html tanpa memicu Edge Function lagi.
-        const response = await context.next();
+        const [response, fields] = await Promise.all([pagePromise, fieldsPromise]);
         let html = await response.text();
 
-        // 5. Suntikkan Meta Tag
-        const metaTags = `
+        html = html.replace(/<link\s+rel=["']canonical["'][^>]*>/gi, '');
+
+        let metaTags = `\n    <link rel="canonical" href="${escapeAttr(canonical)}" />`;
+
+        if (fields) {
+            html = html.replace(/<meta\s+name=["']description["'][^>]*>/gi, '');
+            html = html.replace(/<meta\s+property=["']og:[^"']*["'][^>]*>/gi, '');
+            html = html.replace(/<meta\s+name=["']twitter:[^"']*["'][^>]*>/gi, '');
+
+            const nama = fields.nama?.stringValue || 'Program Kursus';
+            const deskripsi = cleanText(
+                fields.deskripsiSingkat?.stringValue
+                || fields.deskripsi?.stringValue
+                || 'Program pelatihan di IMDKOM Yogyakarta.'
+            ).slice(0, 160);
+            const gambar = fields.gambar?.stringValue || '';
+            const ogImage = buildOgImage(gambar);
+            const pageTitle = `${nama} | IMDKOM Yogyakarta`;
+
+            metaTags += `
+    <meta name="description" content="${escapeAttr(deskripsi)}" />
     <meta property="og:type" content="article" />
     <meta property="og:title" content="${escapeAttr(pageTitle)}" />
-    <meta property="og:description" content="${escapeAttr(pageDesc)}" />
+    <meta property="og:description" content="${escapeAttr(deskripsi)}" />
     <meta property="og:image" content="${escapeAttr(ogImage)}" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:url" content="${escapeAttr(url.href)}" />
+    <meta property="og:image:alt" content="${escapeAttr(nama)}" />
+    <meta property="og:url" content="${escapeAttr(canonical)}" />
+    <meta property="og:site_name" content="IMDKOM Yogyakarta" />
+    <meta property="og:locale" content="id_ID" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="${escapeAttr(pageTitle)}" />
-    <meta name="twitter:description" content="${escapeAttr(pageDesc)}" />
+    <meta name="twitter:description" content="${escapeAttr(deskripsi)}" />
     <meta name="twitter:image" content="${escapeAttr(ogImage)}" />
-    `;
+    <meta name="twitter:image:alt" content="${escapeAttr(nama)}" />`;
 
-        // Ganti title lama & suntikkan meta baru
-        html = html.replace(/<title>.*?<\/title>/i, `<title>${escapeAttr(pageTitle)}</title>`);
-        html = html.replace(/<meta\s+property="og:[^"]*"[^>]*>/gi, '');
-        html = html.replace(/<meta\s+name="twitter:[^"]*"[^>]*>/gi, '');
-        html = html.replace(/(<title>.*?<\/title>)/i, `$1\n${metaTags}`);
+            html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeAttr(pageTitle)}</title>`);
+        }
 
-        // 6. Kembalikan HTML yang sudah dimodifikasi
-        return new Response(html, {
-            status: 200,
-            headers: {
-                'Content-Type': 'text/html; charset=utf-8',
-                'Cache-Control': 'public, max-age=300, s-maxage=600'
-            }
+        html = html.replace(/<head(\s[^>]*)?>/i, (match) => `${match}${metaTags}`);
+
+        const headers = new Headers({
+            'Content-Type': 'text/html; charset=utf-8',
+            'Cache-Control': 'public, max-age=300, s-maxage=600'
         });
 
+        return new Response(html, {
+            status: response.status,
+            headers
+        });
     } catch (error) {
-        // 7. Jika terjadi error, JANGAN crash. Biarkan Netlify menyajikan HTML asli.
-        console.error('Edge Function error:', error.message);
-        return; // Kembalikan undefined agar request berlanjut ke file statis
+        console.error('Program detail edge function error:', error.message);
+        return;
     }
 };
 
-function escapeAttr(str) {
-    if (!str) return '';
-    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+function cleanText(value) {
+    return String(value || '').replace(/\s+/g, ' ').trim();
 }
 
-// ============================================================
-// KONFIGURASI PATH
-// ============================================================
+function buildOgImage(gambar) {
+    if (!gambar) return FALLBACK_OG_IMAGE;
+    if (gambar.includes('cloudinary.com') && gambar.includes('/upload/')) {
+        return gambar.replace('/upload/', '/upload/f_auto,q_auto,w_1200,h_630,c_fill/');
+    }
+    return gambar.startsWith('http') ? gambar : `https://imdkomputer.com/${gambar.replace(/^\/+/, '')}`;
+}
+
+function escapeAttr(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 export const config = {
     path: ["/program-detail.html", "/program-detail"]
 };

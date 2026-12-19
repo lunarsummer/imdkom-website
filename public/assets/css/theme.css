@@ -683,3 +683,128 @@ h2 {
     opacity: 1;
     transform: translateY(0);
 }
+
+.seo-faq {
+    background: #ffffff;
+    border-top: 1px solid #ececec;
+    padding: 3rem 0;
+}
+.seo-faq-wrap {
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 0 1rem;
+}
+.seo-faq-eyebrow {
+    font-family: 'Manrope', 'Poppins', sans-serif;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #6b7280;
+    margin: 0 0 0.65rem;
+}
+.seo-faq-title {
+    font-family: 'Anton', 'Poppins', sans-serif;
+    font-size: clamp(2rem, 5vw, 3rem);
+    line-height: 1.05;
+    text-transform: uppercase;
+    color: #0d0d0d;
+    margin: 0;
+}
+.seo-faq-title span { color: #0059ff; }
+.seo-faq-list {
+    margin-top: 1.75rem;
+    border-top: 1px solid #e5e7eb;
+}
+.seo-faq-item { border-bottom: 1px solid #e5e7eb; }
+.seo-faq-item summary {
+    list-style: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 0;
+    font-family: 'Manrope', 'Poppins', sans-serif;
+    font-weight: 600;
+    color: #111827;
+    font-size: 0.95rem;
+    line-height: 1.5;
+}
+.seo-faq-item summary::-webkit-details-marker { display: none; }
+.seo-faq-item summary::after {
+    content: '+';
+    flex-shrink: 0;
+    width: 1.5rem;
+    height: 1.5rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #0d0d0d;
+    font-size: 1.1rem;
+    line-height: 1;
+    transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+.seo-faq-item[open] summary::after {
+    content: '−';
+    background: #0d0d0d;
+    color: #ffffff;
+}
+.seo-faq-answer {
+    padding: 0 0 1rem;
+    color: #57534e;
+    font-size: 0.9rem;
+    line-height: 1.7;
+}
+.seo-faq-answer p { margin: 0; }
+.seo-faq-answer a {
+    color: #0059ff;
+    font-weight: 600;
+    text-decoration: underline;
+}
+
+.seo-catalog-index {
+    margin: 2rem auto 0;
+    max-width: 100%;
+    border-top: 1px solid #e5e7eb;
+    padding-top: 1rem;
+}
+.seo-catalog-index summary {
+    cursor: pointer;
+    color: #374151;
+    font-family: 'Manrope', 'Poppins', sans-serif;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+.seo-catalog-index ul {
+    list-style: none;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.75rem 1rem;
+    margin: 1rem 0 0;
+    padding: 0;
+}
+@media (min-width: 640px) {
+    .seo-catalog-index ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+    .seo-catalog-index ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.seo-catalog-index li { min-width: 0; }
+.seo-catalog-index a {
+    display: block;
+    font-family: 'Manrope', 'Poppins', sans-serif;
+    font-weight: 600;
+    color: #111827;
+    font-size: 0.85rem;
+    text-decoration: none;
+}
+.seo-catalog-index a:hover { color: #0059ff; }
+.seo-catalog-index span {
+    display: block;
+    margin-top: 0.2rem;
+    color: #6b7280;
+    font-size: 0.75rem;
+    line-height: 1.45;
+}

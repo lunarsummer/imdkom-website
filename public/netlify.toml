@@ -6,6 +6,7 @@
 [build]
   base = "public"
   publish = "."
+  command = "npm run build"
 
 # ============================================================
 # FUNCTIONS (serverless Node) — dipanggil dari register.html & tracking.html
