@@ -676,95 +676,293 @@
             width: 14px; height: 14px; fill: none; stroke: currentColor;
             stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
         }
-        .g-review-track {
-            display: flex;
-            align-items: flex-start;
-            gap: 0.85rem;
-            overflow-x: auto;
-            overscroll-behavior-x: contain;
-            padding: 0.15rem 0 0.8rem;
-            scroll-snap-type: x proximity;
-            scrollbar-width: thin;
-            scrollbar-color: #c7cbd1 transparent;
-            cursor: grab;
-            -webkit-overflow-scrolling: touch;
-            user-select: none;
-            -webkit-user-select: none;
-        }
-        .g-review-track.is-dragging {
-            cursor: grabbing;
-            scroll-snap-type: none;
-        }
-        .g-review-track::-webkit-scrollbar { height: 6px; }
-        .g-review-track::-webkit-scrollbar-track { background: transparent; }
-        .g-review-track::-webkit-scrollbar-thumb { background: #c7cbd1; border-radius: 999px; }
-        .g-review-track:focus-visible { outline: 2px solid #0059ff; outline-offset: 3px; border-radius: 6px; }
-        .g-review-card {
-            flex: 0 0 clamp(15rem, 78vw, 18rem);
-            min-width: 0;
-            min-height: 11.5rem;
-            padding: 1rem 1.05rem;
-            display: flex;
-            flex-direction: column;
-            scroll-snap-align: start;
-            background: #fff;
-            border: 1px solid #dadce0;
-            border-radius: 12px;
-            box-shadow: 0 1px 2px rgba(60, 64, 67, 0.06);
-            transition: border-color 0.2s ease, box-shadow 0.2s ease;
-        }
-        .g-review-card:hover { border-color: #bdc1c6; box-shadow: 0 4px 12px rgba(60, 64, 67, 0.12); }
-        .g-review-top { display: flex; align-items: flex-start; gap: 0.65rem; }
-        .g-review-avatar {
-            width: 36px; height: 36px; flex-shrink: 0;
-            border-radius: 50%; object-fit: cover; background: #f1f3f4;
-        }
-        .g-review-byline { min-width: 0; flex: 1; display: flex; flex-direction: column; align-items: flex-start; }
-        .g-review-name {
-            display: inline-flex; align-items: center; min-height: 44px;
-            color: #202124; font-size: 0.84rem; font-weight: 600;
-            line-height: 1.3; text-decoration: none; overflow-wrap: anywhere;
-        }
-        a.g-review-name:hover { text-decoration: underline; text-underline-offset: 2px; }
-        .g-review-name:focus-visible { outline: 2px solid #0059ff; outline-offset: 2px; border-radius: 3px; }
-        .g-review-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 0.45rem; }
-        .g-review-date { color: #5f6368; font-size: 0.72rem; line-height: 1.3; }
-        .g-review-stars { display: inline-flex; gap: 1px; color: #dadce0; }
-        .g-review-star { width: 13px; height: 13px; fill: currentColor; }
-        .g-review-star.is-active { color: #fbbc04; }
-        .g-review-badge {
-            width: 22px; height: 22px; flex-shrink: 0;
-            display: grid; place-items: center;
-            border: 1px solid #e0e0e0; border-radius: 50%;
-            background: #fff; color: #4285f4; font-size: 0.65rem; font-weight: 800;
-        }
-        .g-review-text {
-            margin-top: 0.65rem; color: #3c4043;
-            font-size: 0.84rem; line-height: 1.55;
-            text-wrap: pretty; white-space: pre-line; overflow-wrap: anywhere;
-            display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4;
+        .g-review-marquee {
+            --g-review-card-w: clamp(16.5rem, 24vw, 20rem);
+            --g-review-card-h: 18rem;
+            --g-review-gap: 0.9rem;
+            position: relative;
+            margin: -0.25rem -0.35rem -0.5rem;
+            padding: 0.25rem 0.35rem 0.5rem;
             overflow: hidden;
         }
-        .g-review-card.is-expanded .g-review-text {
-            display: block; overflow: visible; -webkit-line-clamp: unset;
+        .g-review-track {
+            position: relative;
+            height: var(--g-review-card-h);
+            column-gap: var(--g-review-gap);
+            outline: none;
+        }
+        .g-review-track:focus-visible { outline: 2px solid #0059ff; outline-offset: 3px; border-radius: 6px; }
+        .g-review-track.is-marquee {
+            overflow: hidden;
+            touch-action: pan-y;
+        }
+        .g-review-track.is-static {
+            display: flex;
+            align-items: stretch;
+            gap: var(--g-review-gap);
+            height: auto;
+            padding: 0.15rem 0 0.7rem;
+            overflow-x: auto;
+            overflow-y: hidden;
+            overscroll-behavior-x: contain;
+            scroll-snap-type: x proximity;
+            scrollbar-width: thin;
+            scrollbar-color: #c7c7cd transparent;
+            -webkit-overflow-scrolling: touch;
+        }
+        .g-review-track.is-static::-webkit-scrollbar { height: 6px; }
+        .g-review-track.is-static::-webkit-scrollbar-track { background: transparent; }
+        .g-review-track.is-static::-webkit-scrollbar-thumb { background: #c7c7cd; border-radius: 3px; }
+        .g-review-card {
+            box-sizing: border-box;
+            width: min(var(--g-review-card-w), calc(100vw - 2rem));
+            height: var(--g-review-card-h);
+            padding: 1.15rem 1.15rem 1rem;
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            overflow: hidden;
+            background: #fff;
+            border: 1px solid #e4e4e7;
+            border-radius: 6px;
+            box-shadow: none;
+            transition: border-color 0.2s ease;
+        }
+        .g-review-card:hover { border-color: #c7c7cd; }
+        .g-review-track.is-marquee .g-review-card {
+            position: absolute;
+            top: 0;
+            left: 0;
+            margin: 0;
+            will-change: transform;
+        }
+        .g-review-track.is-static .g-review-card {
+            position: relative;
+            flex: 0 0 auto;
+            scroll-snap-align: start;
+        }
+        .g-review-top { display: flex; align-items: flex-start; gap: 0.7rem; }
+        .g-review-avatar {
+            width: 36px;
+            height: 36px;
+            flex-shrink: 0;
+            border-radius: 6px;
+            object-fit: cover;
+            background: #f4f4f5;
+        }
+        .g-review-byline { min-width: 0; flex: 1; }
+        .g-review-name {
+            display: block;
+            max-width: 100%;
+            min-height: 44px;
+            overflow: hidden;
+            color: #18181b;
+            font-size: 0.84rem;
+            font-weight: 600;
+            line-height: 44px;
+            text-decoration: none;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .g-review-name:hover { text-decoration: underline; text-underline-offset: 2px; }
+        .g-review-name:focus-visible { outline: 2px solid #0059ff; outline-offset: 2px; border-radius: 3px; }
+        .g-review-meta {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.3rem;
+            width: 100%;
+            margin-top: -0.4rem;
+        }
+        .g-review-date { color: #71717a; font-size: 0.7rem; line-height: 1.3; }
+        .g-review-stars { display: inline-flex; gap: 1px; color: #e4e4e7; }
+        .g-review-star { width: 11px; height: 11px; fill: currentColor; }
+        .g-review-star.is-active { color: #f59e0b; }
+        .g-review-source {
+            margin-left: auto;
+            color: #71717a;
+            font-size: 0.64rem;
+            font-weight: 600;
+            letter-spacing: 0.06em;
+            line-height: 1.3;
+            text-transform: uppercase;
+        }
+        .g-review-text {
+            margin: 0.8rem 0 0;
+            color: #52525b;
+            font-size: 0.84rem;
+            line-height: 1.6;
+            text-wrap: pretty;
+            white-space: pre-line;
+            overflow-wrap: anywhere;
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 5;
+            overflow: hidden;
         }
         .g-review-toggle {
             align-self: flex-start;
-            display: inline-flex; align-items: center;
-            min-height: 32px; margin-top: 0.4rem; padding: 0.3rem 0.2rem 0.2rem;
-            border: 0; background: transparent;
-            color: #0059ff; font: inherit; font-size: 0.8rem; font-weight: 600;
-            text-decoration: underline; text-underline-offset: 3px;
+            display: inline-flex;
+            align-items: center;
+            min-height: 32px;
+            margin-top: auto;
+            padding: 0.3rem 0 0.1rem;
+            border: 0;
+            background: transparent;
+            color: #18181b;
+            font: inherit;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-decoration: underline;
+            text-decoration-color: #c7c7cd;
+            text-underline-offset: 3px;
             cursor: pointer;
+            transition: color 0.2s ease, text-decoration-color 0.2s ease;
         }
-        .g-review-toggle:hover { color: #0040c0; }
+        .g-review-toggle:hover { color: #0059ff; text-decoration-color: currentColor; }
         .g-review-toggle:focus-visible { outline: 2px solid #0059ff; outline-offset: 2px; border-radius: 4px; }
         .g-review-toggle[hidden] { display: none; }
         @media (pointer: coarse) {
             .g-review-toggle { min-height: 44px; }
         }
+        .g-review-dialog {
+            width: min(34rem, calc(100vw - 2rem));
+            max-width: none;
+            max-height: calc(100dvh - 2rem);
+            margin: auto;
+            padding: 0;
+            overflow: hidden;
+            color: #18181b;
+            background: #fff;
+            border: 1px solid #e4e4e7;
+            border-radius: 8px;
+            box-shadow: 0 20px 50px rgba(9, 9, 11, 0.14);
+        }
+        .g-review-dialog::backdrop { background: rgba(9, 9, 11, 0.56); }
+        .g-review-dialog[open] { animation: gReviewDialogIn 0.18s ease-out; }
+        @keyframes gReviewDialogIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .g-review-dialog-panel {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            max-height: calc(100dvh - 2rem);
+            padding: 1.5rem;
+        }
+        .g-review-dialog-close {
+            position: absolute;
+            top: 0.65rem;
+            right: 0.65rem;
+            width: 44px;
+            height: 44px;
+            display: grid;
+            place-items: center;
+            padding: 0;
+            color: #52525b;
+            background: transparent;
+            border: 0;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .g-review-dialog-close:hover { color: #18181b; background: #f4f4f5; }
+        .g-review-dialog-close:focus-visible { outline: 2px solid #0059ff; outline-offset: 2px; }
+        .g-review-dialog-close svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+        .g-review-dialog-head { display: flex; align-items: flex-start; gap: 0.8rem; padding-right: 2.5rem; }
+        .g-review-dialog-avatar {
+            width: 44px;
+            height: 44px;
+            flex-shrink: 0;
+            border-radius: 6px;
+            object-fit: cover;
+            background: #f4f4f5;
+        }
+        .g-review-dialog-byline { min-width: 0; flex: 1; }
+        .g-review-dialog-kicker {
+            margin: 0 0 0.2rem;
+            color: #71717a;
+            font-size: 0.68rem;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            line-height: 1.3;
+            text-transform: uppercase;
+        }
+        .g-review-dialog-name {
+            margin: 0;
+            color: #18181b;
+            font-size: 1rem;
+            font-weight: 600;
+            line-height: 1.35;
+            overflow-wrap: anywhere;
+        }
+        .g-review-dialog-meta {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: 0.35rem;
+            color: #71717a;
+            font-size: 0.75rem;
+            line-height: 1.3;
+        }
+        .g-review-dialog-body {
+            flex: 1 1 auto;
+            min-height: 0;
+            margin-top: 1.25rem;
+            padding-right: 0.25rem;
+            overflow-y: auto;
+            color: #3f3f46;
+            font-size: 0.92rem;
+            line-height: 1.75;
+            white-space: pre-line;
+            overflow-wrap: anywhere;
+        }
+        .g-review-dialog-body:focus-visible { outline: 2px solid #0059ff; outline-offset: 2px; border-radius: 4px; }
+        .g-review-dialog-foot {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            margin-top: 1.35rem;
+        }
+        .g-review-dialog-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            min-height: 44px;
+            color: #0059ff;
+            font-size: 0.82rem;
+            font-weight: 600;
+            text-decoration: none;
+        }
+        .g-review-dialog-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+        .g-review-dialog-link:focus-visible { outline: 2px solid #0059ff; outline-offset: 2px; border-radius: 4px; }
+        .g-review-dialog-link svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+        .g-review-dialog-link[hidden] { display: none; }
+        .g-review-dialog-done {
+            min-height: 44px;
+            margin-left: auto;
+            padding: 0.6rem 1.15rem;
+            color: #fff;
+            background: #18181b;
+            border: 0;
+            border-radius: 4px;
+            font: inherit;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .g-review-dialog-done:hover { background: #27272a; }
+        .g-review-dialog-done:focus-visible { outline: 2px solid #0059ff; outline-offset: 2px; }
+        html.g-review-dialog-open { overflow: hidden; scrollbar-gutter: stable; }
+        @media (max-width: 480px) {
+            .g-review-dialog-panel { padding: 1.15rem; }
+            .g-review-dialog-close { top: 0.35rem; right: 0.35rem; }
+        }
         @media (prefers-reduced-motion: reduce) {
-            .g-review-card { transition: none; }
+            .g-review-card, .g-review-toggle { transition: none; }
+            .g-review-dialog[open] { animation: none; }
         }
     </style>
 </head>
@@ -1036,9 +1234,38 @@
                     <svg class="g-review-link-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17L17 7M9 7h8v8"></path></svg>
                 </a>
             </div>
-            <div class="g-review-track" id="testimonialsContainer" role="region" aria-label="Ulasan pelanggan IMDKOM" tabindex="0"></div>
+            <div class="g-review-marquee" id="testimonialsMarquee">
+                <div class="g-review-track is-static" id="testimonialsContainer" role="region" aria-label="Ulasan pelanggan IMDKOM" tabindex="0"></div>
+            </div>
         </div>
     </section>
+
+    <dialog class="g-review-dialog" id="reviewDialog" aria-labelledby="reviewDialogName">
+        <div class="g-review-dialog-panel">
+            <button type="button" class="g-review-dialog-close" data-review-dialog-close aria-label="Tutup ulasan">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+            </button>
+            <div class="g-review-dialog-head">
+                <img class="g-review-dialog-avatar" id="reviewDialogAvatar" alt="" width="44" height="44" referrerpolicy="no-referrer" />
+                <div class="g-review-dialog-byline">
+                    <p class="g-review-dialog-kicker" id="reviewDialogKicker">Ulasan pelanggan</p>
+                    <h3 class="g-review-dialog-name" id="reviewDialogName"></h3>
+                    <div class="g-review-dialog-meta">
+                        <time id="reviewDialogDate"></time>
+                        <span id="reviewDialogStars"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="g-review-dialog-body" id="reviewDialogText"></div>
+            <div class="g-review-dialog-foot">
+                <a class="g-review-dialog-link" id="reviewDialogLink" href="#" target="_blank" rel="noopener noreferrer" hidden>
+                    Lihat di Google Maps
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17L17 7M9 7h8v8"></path></svg>
+                </a>
+                <button type="button" class="g-review-dialog-done" data-review-dialog-close>Tutup</button>
+            </div>
+        </div>
+    </dialog>
 
     <!-- ============================================================ -->
     <!-- FAQ                                                          -->

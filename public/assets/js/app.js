@@ -375,103 +375,368 @@ function reviewTimestamp(review) {
     return Number.isFinite(date) ? date : 0;
 }
 
-function updateReviewToggles(container) {
+function escapeAttribute(value) {
+    return escapeHtml(value).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function updateReviewOverflow(container) {
     container.querySelectorAll('.g-review-card').forEach((card) => {
         const text = card.querySelector('.g-review-text');
         const toggle = card.querySelector('.g-review-toggle');
         if (!text || !toggle) return;
-
-        const expanded = card.classList.contains('is-expanded');
-        toggle.hidden = !expanded && text.scrollHeight <= text.clientHeight + 1;
+        toggle.hidden = text.scrollHeight - text.clientHeight <= 1;
     });
 }
 
-function bindReviewInteractions(container) {
-    let drag = null;
-    let suppressClick = false;
-    let resizeFrame;
+function setupReviewMarquee(wrapper, track, onLayout) {
+    const cards = Array.from(track.querySelectorAll('.g-review-card'));
+    if (!wrapper || !track || cards.length === 0) return null;
 
-    const finishDrag = (event) => {
-        if (!drag || (event.pointerId !== undefined && event.pointerId !== drag.pointerId)) return;
+    const motionQuery = window.matchMedia
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    const speed = 28;
 
-        const pointerId = drag.pointerId;
-        const wasDragging = drag.moved;
-        drag = null;
+    let mode = 'static';
+    let frame = 0;
+    let refreshFrame = 0;
+    let running = false;
+    let lastTime = 0;
+    let shift = 0;
+    let cardWidth = 0;
+    let gap = 0;
+    let step = 0;
+    let period = 0;
+    let viewportWidth = 0;
+    let hoverPaused = false;
+    let focusPaused = false;
+    let pointerPaused = false;
+    let dialogPaused = false;
+    let inView = true;
+    let destroyed = false;
 
-        if (container.hasPointerCapture?.(pointerId)) {
-            container.releasePointerCapture(pointerId);
+    const stopLoop = () => {
+        if (frame) cancelAnimationFrame(frame);
+        frame = 0;
+        running = false;
+        lastTime = 0;
+    };
+
+    const cardPosition = (index) => {
+        let x = index * step - shift;
+        return ((x + cardWidth) % period + period) % period - cardWidth;
+    };
+
+    const applyPositions = () => {
+        if (mode !== 'marquee' || period <= 0) return;
+        cards.forEach((card, index) => {
+            card.style.transform = `translate3d(${cardPosition(index).toFixed(2)}px, 0, 0)`;
+        });
+    };
+
+    const tick = (now) => {
+        if (!running) return;
+        if (lastTime) {
+            const delta = Math.min(Math.max(now - lastTime, 0), 64);
+            shift = (shift + (speed * delta) / 1000) % period;
+            applyPositions();
         }
-        container.classList.remove('is-dragging');
+        lastTime = now;
+        frame = requestAnimationFrame(tick);
+    };
 
-        if (wasDragging) {
-            suppressClick = true;
-            setTimeout(() => { suppressClick = false; }, 0);
+    const updateLoopState = () => {
+        const shouldRun = !destroyed
+            && mode === 'marquee'
+            && inView
+            && period > 0
+            && !hoverPaused
+            && !focusPaused
+            && !pointerPaused
+            && !dialogPaused;
+
+        if (shouldRun && !running) {
+            running = true;
+            lastTime = 0;
+            frame = requestAnimationFrame(tick);
+        } else if (!shouldRun && running) {
+            stopLoop();
         }
     };
 
-    container.addEventListener('dragstart', (event) => event.preventDefault());
+    const measure = () => {
+        viewportWidth = track.clientWidth;
+        cardWidth = cards[0].getBoundingClientRect().width;
+        const styles = getComputedStyle(track);
+        gap = parseFloat(styles.columnGap) || 0;
+        step = cardWidth + gap;
+        period = step * cards.length;
+    };
 
-    container.addEventListener('pointerdown', (event) => {
-        if (event.pointerType !== 'mouse' || event.button !== 0) return;
-        if (event.target.closest('a, button')) return;
-
-        drag = {
-            pointerId: event.pointerId,
-            startX: event.clientX,
-            startScroll: container.scrollLeft,
-            moved: false,
-        };
-    });
-
-    container.addEventListener('pointermove', (event) => {
-        if (!drag || event.pointerId !== drag.pointerId) return;
-
-        const delta = event.clientX - drag.startX;
-        if (!drag.moved && Math.abs(delta) < 6) return;
-
-        if (!drag.moved) {
-            drag.moved = true;
-            container.classList.add('is-dragging');
-            if (container.setPointerCapture) {
-                container.setPointerCapture(event.pointerId);
-            }
+    const setStaticMode = () => {
+        const wasMarquee = mode === 'marquee' || track.classList.contains('is-marquee');
+        mode = 'static';
+        stopLoop();
+        track.classList.remove('is-marquee');
+        track.classList.add('is-static');
+        if (wasMarquee) {
+            shift = 0;
+            cards.forEach((card) => { card.style.transform = ''; });
+            track.scrollLeft = 0;
         }
-        container.scrollLeft = drag.startScroll - delta;
-    });
+    };
 
-    container.addEventListener('pointerup', finishDrag);
-    container.addEventListener('pointercancel', finishDrag);
-    container.addEventListener('lostpointercapture', finishDrag);
+    const ensureFocusVisible = (target) => {
+        const card = target.closest ? target.closest('.g-review-card') : null;
+        if (!card) return;
 
-    container.addEventListener('click', (event) => {
-        if (suppressClick) {
-            event.preventDefault();
-            event.stopPropagation();
-            suppressClick = false;
+        const index = cards.indexOf(card);
+        if (index < 0) return;
+
+        const x = cardPosition(index);
+        if (x < -1 || x + cardWidth > viewportWidth + 1) {
+            shift = (index * step) % period;
+            applyPositions();
+        }
+    };
+
+    const configureMode = () => {
+        if (destroyed) return;
+
+        if (!motionQuery || motionQuery.matches || cards.length < 2) {
+            setStaticMode();
+            onLayout?.();
             return;
         }
 
-        const toggle = event.target.closest('.g-review-toggle');
-        if (!toggle || !container.contains(toggle)) return;
+        const previousMode = mode;
+        mode = 'marquee';
+        track.classList.remove('is-static');
+        track.classList.add('is-marquee');
+        measure();
 
-        const card = toggle.closest('.g-review-card');
-        if (!card) return;
+        const hasEnoughContent = viewportWidth > 0
+            && cardWidth > 0
+            && period - cardWidth >= viewportWidth - 0.5;
 
-        const expanded = card.classList.toggle('is-expanded');
-        toggle.setAttribute('aria-expanded', String(expanded));
-        toggle.textContent = expanded ? 'Tutup' : 'Baca selengkapnya';
-        updateReviewToggles(container);
+        if (!hasEnoughContent) {
+            setStaticMode();
+            onLayout?.();
+            return;
+        }
+
+        if (previousMode !== 'marquee') shift = 0;
+        shift = ((shift % period) + period) % period;
+        applyPositions();
+        updateLoopState();
+        onLayout?.();
+    };
+
+    const scheduleRefresh = () => {
+        if (destroyed || refreshFrame) return;
+        refreshFrame = requestAnimationFrame(() => {
+            refreshFrame = 0;
+            configureMode();
+        });
+    };
+
+    const onPointerEnter = () => {
+        hoverPaused = true;
+        updateLoopState();
+    };
+
+    const onPointerLeave = () => {
+        hoverPaused = false;
+        updateLoopState();
+    };
+
+    const onPointerDown = () => {
+        pointerPaused = true;
+        updateLoopState();
+    };
+
+    const onPointerRelease = () => {
+        if (!pointerPaused) return;
+        pointerPaused = false;
+        updateLoopState();
+    };
+
+    const onFocusIn = (event) => {
+        focusPaused = true;
+        if (mode === 'marquee') ensureFocusVisible(event.target);
+        updateLoopState();
+    };
+
+    const onFocusOut = (event) => {
+        if (wrapper.contains(event.relatedTarget)) return;
+        focusPaused = false;
+        updateLoopState();
+    };
+
+    const onMotionChange = () => configureMode();
+
+    let resizeObserver = null;
+    let intersectionObserver = null;
+
+    wrapper.addEventListener('pointerenter', onPointerEnter);
+    wrapper.addEventListener('pointerleave', onPointerLeave);
+    wrapper.addEventListener('pointerdown', onPointerDown, { passive: true });
+    wrapper.addEventListener('focusin', onFocusIn);
+    wrapper.addEventListener('focusout', onFocusOut);
+    window.addEventListener('pointerup', onPointerRelease, true);
+    window.addEventListener('pointercancel', onPointerRelease, true);
+    window.addEventListener('resize', scheduleRefresh, { passive: true });
+
+    if (motionQuery) {
+        if (typeof motionQuery.addEventListener === 'function') {
+            motionQuery.addEventListener('change', onMotionChange);
+        } else if (typeof motionQuery.addListener === 'function') {
+            motionQuery.addListener(onMotionChange);
+        }
+    }
+
+    if ('ResizeObserver' in window) {
+        let lastObservedWidth = wrapper.clientWidth;
+        resizeObserver = new ResizeObserver(() => {
+            const width = wrapper.clientWidth;
+            if (Math.abs(width - lastObservedWidth) < 0.5) return;
+            lastObservedWidth = width;
+            scheduleRefresh();
+        });
+        resizeObserver.observe(wrapper);
+    }
+
+    if ('IntersectionObserver' in window) {
+        intersectionObserver = new IntersectionObserver((entries) => {
+            const entry = entries[entries.length - 1];
+            if (!entry) return;
+            inView = entry.isIntersecting;
+            updateLoopState();
+        }, { threshold: 0.01 });
+        intersectionObserver.observe(wrapper);
+    }
+
+    configureMode();
+
+    return {
+        setDialogOpen(isOpen) {
+            dialogPaused = isOpen;
+            updateLoopState();
+        },
+        destroy() {
+            destroyed = true;
+            stopLoop();
+            if (refreshFrame) cancelAnimationFrame(refreshFrame);
+            refreshFrame = 0;
+            resizeObserver?.disconnect();
+            intersectionObserver?.disconnect();
+            wrapper.removeEventListener('pointerenter', onPointerEnter);
+            wrapper.removeEventListener('pointerleave', onPointerLeave);
+            wrapper.removeEventListener('pointerdown', onPointerDown);
+            wrapper.removeEventListener('focusin', onFocusIn);
+            wrapper.removeEventListener('focusout', onFocusOut);
+            window.removeEventListener('pointerup', onPointerRelease, true);
+            window.removeEventListener('pointercancel', onPointerRelease, true);
+            window.removeEventListener('resize', scheduleRefresh);
+            if (motionQuery) {
+                if (typeof motionQuery.removeEventListener === 'function') {
+                    motionQuery.removeEventListener('change', onMotionChange);
+                } else if (typeof motionQuery.removeListener === 'function') {
+                    motionQuery.removeListener(onMotionChange);
+                }
+            }
+        },
+    };
+}
+
+function setupReviewDialog(reviewsById, marquee) {
+    const dialog = document.getElementById('reviewDialog');
+    if (!dialog) return { open() {} };
+
+    const avatar = document.getElementById('reviewDialogAvatar');
+    const kicker = document.getElementById('reviewDialogKicker');
+    const name = document.getElementById('reviewDialogName');
+    const date = document.getElementById('reviewDialogDate');
+    const stars = document.getElementById('reviewDialogStars');
+    const text = document.getElementById('reviewDialogText');
+    const link = document.getElementById('reviewDialogLink');
+    let activeTrigger = null;
+
+    const close = () => {
+        if (dialog.open) dialog.close();
+    };
+
+    const open = (reviewId, trigger) => {
+        const review = reviewsById.get(reviewId);
+        if (!review) return;
+
+        const reviewName = review.nama || 'Anonim';
+        const reviewText = String(review.teks || '').trim();
+        const isGoogle = String(review.sumber || '').toLowerCase() === 'google';
+        const relativeDate = formatRelativeDate(review.tanggal || review.createdAt);
+        const dateTime = String(review.tanggal || review.createdAt || '').slice(0, 10);
+        const profileUrl = safeHttpUrl(review.ulasanUrl);
+
+        activeTrigger = trigger || document.activeElement;
+        kicker.textContent = isGoogle ? 'Ulasan Google' : 'Ulasan pelanggan';
+        name.textContent = reviewName;
+        date.textContent = relativeDate || dateTime;
+        date.dateTime = dateTime;
+        date.hidden = !(relativeDate || dateTime);
+        stars.innerHTML = renderStars(review.rating);
+        text.textContent = reviewText;
+        text.tabIndex = -1;
+        text.scrollTop = 0;
+
+        avatar.onerror = () => {
+            avatar.onerror = null;
+            avatar.src = generateAvatar(reviewName);
+        };
+        avatar.src = reviewAvatar(review);
+
+        if (profileUrl) {
+            link.href = profileUrl;
+            link.hidden = false;
+        } else {
+            link.removeAttribute('href');
+            link.hidden = true;
+        }
+
+        if (!dialog.open) dialog.showModal();
+        document.documentElement.classList.add('g-review-dialog-open');
+        marquee?.setDialogOpen(true);
+
+        requestAnimationFrame(() => {
+            if (!dialog.open) return;
+            text.tabIndex = text.scrollHeight > text.clientHeight + 1 ? 0 : -1;
+        });
+    };
+
+    dialog.querySelectorAll('[data-review-dialog-close]').forEach((button) => {
+        button.addEventListener('click', close);
     });
 
-    window.addEventListener('resize', () => {
-        cancelAnimationFrame(resizeFrame);
-        resizeFrame = requestAnimationFrame(() => updateReviewToggles(container));
-    }, { passive: true });
+    dialog.addEventListener('click', (event) => {
+        if (event.target === dialog) close();
+    });
+
+    dialog.addEventListener('close', () => {
+        document.documentElement.classList.remove('g-review-dialog-open');
+        marquee?.setDialogOpen(false);
+        const trigger = activeTrigger;
+        activeTrigger = null;
+        if (trigger && trigger.isConnected) {
+            trigger.focus({ preventScroll: true });
+        }
+    });
+
+    return { open };
 }
 
 export async function loadTestimonials() {
     const section = document.getElementById('testimonialsSection');
     const container = document.getElementById('testimonialsContainer');
+    const wrapper = document.getElementById('testimonialsMarquee');
     if (!section || !container) return;
 
     try {
@@ -497,34 +762,35 @@ export async function loadTestimonials() {
             return;
         }
 
+        container._reviewMarquee?.destroy();
         section.style.display = 'block';
-        container.innerHTML = reviews.map((review, index) => {
+        container.innerHTML = reviews.map((review) => {
             const nama = review.nama || 'Anonim';
             const teks = String(review.teks || '').trim();
             const relativeDate = formatRelativeDate(review.tanggal || review.createdAt);
             const dateTime = String(review.tanggal || review.createdAt || '').slice(0, 10);
             const profileUrl = safeHttpUrl(review.ulasanUrl);
             const isGoogle = String(review.sumber || '').toLowerCase() === 'google';
-            const textId = `g-review-text-${index}`;
+            const reviewId = escapeAttribute(review.id);
             const nameMarkup = profileUrl
-                ? `<a class="g-review-name" href="${escapeHtml(profileUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Lihat ulasan ${escapeHtml(nama)}">${escapeHtml(nama)}</a>`
+                ? `<a class="g-review-name" href="${escapeAttribute(profileUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Lihat ulasan ${escapeAttribute(nama)}">${escapeHtml(nama)}</a>`
                 : `<span class="g-review-name">${escapeHtml(nama)}</span>`;
 
             return `
-                <article class="g-review-card">
+                <article class="g-review-card" data-review-id="${reviewId}">
                     <div class="g-review-top">
-                        <img class="g-review-avatar" src="${escapeHtml(reviewAvatar(review))}" alt="" loading="lazy" referrerpolicy="no-referrer" draggable="false" data-avatar-name="${escapeHtml(nama)}" />
+                        <img class="g-review-avatar" src="${escapeAttribute(reviewAvatar(review))}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" draggable="false" data-avatar-name="${escapeAttribute(nama)}" />
                         <div class="g-review-byline">
                             ${nameMarkup}
                             <div class="g-review-meta">
-                                ${relativeDate && dateTime ? `<time class="g-review-date" datetime="${escapeHtml(dateTime)}">${escapeHtml(relativeDate)}</time>` : ''}
+                                ${relativeDate && dateTime ? `<time class="g-review-date" datetime="${escapeAttribute(dateTime)}">${escapeHtml(relativeDate)}</time>` : ''}
                                 ${renderStars(review.rating)}
+                                ${isGoogle ? '<span class="g-review-source">Google</span>' : ''}
                             </div>
                         </div>
-                        <span class="g-review-badge" aria-hidden="true">${isGoogle ? 'G' : 'U'}</span>
                     </div>
-                    <p class="g-review-text" id="${textId}">${escapeHtml(teks)}</p>
-                    <button class="g-review-toggle" type="button" aria-expanded="false" aria-controls="${textId}" hidden>Baca selengkapnya</button>
+                    <p class="g-review-text">${escapeHtml(teks)}</p>
+                    <button class="g-review-toggle" type="button" data-review-open="${reviewId}" aria-haspopup="dialog" hidden>Baca selengkapnya</button>
                 </article>
             `;
         }).join('');
@@ -535,14 +801,27 @@ export async function loadTestimonials() {
             }, { once: true });
         });
 
-        updateReviewToggles(container);
-        if (document.fonts && document.fonts.ready) {
-            document.fonts.ready.then(() => updateReviewToggles(container));
+        updateReviewOverflow(container);
+        const reviewsById = new Map(reviews.map((review) => [review.id, review]));
+        const marquee = setupReviewMarquee(wrapper, container, () => updateReviewOverflow(container));
+        const reviewDialog = setupReviewDialog(reviewsById, marquee);
+        container._reviewMarquee = marquee;
+        container._reviewDialog = reviewDialog;
+
+        if (container.dataset.reviewBound !== 'true') {
+            container.dataset.reviewBound = 'true';
+            container.addEventListener('click', (event) => {
+                const toggle = event.target.closest('.g-review-toggle');
+                if (!toggle || !container.contains(toggle)) return;
+                event.preventDefault();
+                container._reviewDialog?.open(toggle.dataset.reviewOpen, toggle);
+            });
         }
 
-        if (container.dataset.reviewInteractions !== 'true') {
-            container.dataset.reviewInteractions = 'true';
-            bindReviewInteractions(container);
+        if (document.fonts && document.fonts.ready) {
+            document.fonts.ready
+                .then(() => updateReviewOverflow(container))
+                .catch(() => {});
         }
     } catch (error) {
         console.error('Error loading testimonials:', error);
