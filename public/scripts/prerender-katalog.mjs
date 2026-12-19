@@ -19,6 +19,8 @@ const PAGES = [
     indexEnd: '<!-- SEO:PROGRAM_INDEX:END -->',
     schemaStart: '<!-- SEO:PROGRAM_SCHEMA:START -->',
     schemaEnd: '<!-- SEO:PROGRAM_SCHEMA:END -->',
+    heroStart: '<!-- SEO:PROGRAM_HERO_ART:START -->',
+    heroEnd: '<!-- SEO:PROGRAM_HERO_ART:END -->',
     listSummary: 'Lihat daftar lengkap program'
   },
   {
@@ -206,6 +208,22 @@ function programCard(program) {
     </div>`;
 }
 
+function programHeroArt(programs) {
+  return programs.slice(0, 2).map((program, index) => {
+    const nama = String(program.nama || 'Program Kursus').trim();
+    const imageUrl = optimizeCloudinary(program.gambar, 720, 900);
+    const loading = index === 0 ? 'eager' : 'lazy';
+    const fetchPriority = index === 0 ? ' fetchpriority="high"' : '';
+    return `<figure class="catalog-hero-poster catalog-hero-poster--${index + 1}">
+                        <img src="${escapeHtml(imageUrl)}"
+                             alt="${escapeHtml(nama)}"
+                             loading="${loading}"${fetchPriority}
+                             decoding="async"
+                             onerror="this.onerror=null;this.src='${FALLBACK_IMAGE}';" />
+                    </figure>`;
+  }).join('\n                    ');
+}
+
 function serviceCard(service) {
   const id = encodeURIComponent(service.id);
   const detailUrl = `/service-detail?id=${id}`;
@@ -388,6 +406,9 @@ async function updatePage(page, items) {
   html = replaceBlock(html, page.cardsStart, page.cardsEnd, cards || '<!-- Tidak ada item aktif -->');
   html = replaceBlock(html, page.indexStart, page.indexEnd, index);
   html = replaceBlock(html, page.schemaStart, page.schemaEnd, schema);
+  if (page.heroStart && page.heroEnd) {
+    html = replaceBlock(html, page.heroStart, page.heroEnd, programHeroArt(items));
+  }
 
   await writeFile(file, html, 'utf8');
   console.log(`${page.file}: ${items.length} item aktif, ${Math.min(items.length, PAGE_SIZE)} kartu awal`);

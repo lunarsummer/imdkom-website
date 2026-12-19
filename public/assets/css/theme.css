@@ -808,3 +808,359 @@ h2 {
     font-size: 0.75rem;
     line-height: 1.45;
 }
+
+.catalog-hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-bottom: 1px solid #e8e8e8;
+}
+.catalog-hero--kursus {
+    background-color: #ffffff;
+    background-image: radial-gradient(#e9e9e9 1px, transparent 1px);
+    background-size: 22px 22px;
+    background-position: 50% 0;
+    padding: clamp(2.6rem, 5vw, 4.5rem) 0 clamp(2rem, 4vw, 3rem);
+}
+.catalog-hero-grid {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+    align-items: center;
+}
+@media (min-width: 960px) {
+    .catalog-hero-grid { grid-template-columns: minmax(0, 1.02fr) minmax(360px, 0.98fr); gap: 2.5rem; }
+}
+.catalog-hero-copy {
+    position: relative;
+    z-index: 2;
+    max-width: 42rem;
+}
+.catalog-hero-copy .kursus-title {
+    max-width: 11ch;
+    font-size: clamp(2.8rem, 5.8vw, 4.8rem);
+    line-height: 0.94;
+    margin: 0 0 1.1rem;
+    text-wrap: balance;
+}
+.catalog-hero-copy .kursus-lead {
+    max-width: 47ch;
+    margin: 0 0 1.15rem;
+    font-size: 0.98rem;
+    line-height: 1.7;
+    color: #46505d;
+    text-wrap: pretty;
+}
+.catalog-hero-topics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.catalog-hero-topics li {
+    border: 1px solid #d9d9d9;
+    border-radius: 999px;
+    background: #ffffff;
+    padding: 0.42rem 0.75rem;
+    color: #25292f;
+    font-family: 'Manrope', 'Poppins', sans-serif;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1;
+    text-transform: uppercase;
+}
+.catalog-hero-art {
+    position: relative;
+    min-height: 470px;
+    display: none;
+}
+@media (min-width: 960px) {
+    .catalog-hero-art { display: block; }
+}
+.catalog-hero-art::before {
+    content: '';
+    position: absolute;
+    inset: 7% 6% 4% 8%;
+    border-radius: 6px;
+    background: #0059ff;
+    transform: rotate(-2.5deg);
+    box-shadow: 0 26px 64px rgba(13, 13, 13, 0.2);
+}
+.catalog-hero-poster {
+    position: absolute;
+    z-index: 2;
+    width: 55%;
+    margin: 0;
+    padding: 6px;
+    border: 1px solid #e6e6e6;
+    border-radius: 4px;
+    background: #ffffff;
+    box-shadow: 0 22px 46px rgba(13, 13, 13, 0.22);
+}
+.catalog-hero-poster img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 5;
+    border-radius: 2px;
+    object-fit: cover;
+}
+.catalog-hero-poster--1 {
+    top: 8%;
+    left: 1%;
+    transform: rotate(-7deg);
+}
+.catalog-hero-poster--2 {
+    top: 16%;
+    right: 1%;
+    transform: rotate(5deg);
+    z-index: 3;
+}
+.catalog-hero-note {
+    position: absolute;
+    z-index: 4;
+    bottom: 2%;
+    left: 8%;
+    transform: rotate(-2deg);
+    background: #0d0d0d;
+    color: #ffffff;
+    padding: 0.55rem 0.8rem;
+    font-family: 'Manrope', 'Poppins', sans-serif;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    line-height: 1;
+    text-transform: uppercase;
+    box-shadow: 0 12px 28px rgba(13, 13, 13, 0.2);
+}
+.catalog-hero-dock {
+    position: relative;
+    z-index: 3;
+    margin-top: clamp(1.7rem, 4vw, 2.7rem);
+    padding: 0.65rem;
+    border: 1px solid #dedede;
+    border-radius: 16px;
+    background: #ffffff;
+    box-shadow: 0 18px 46px rgba(13, 13, 13, 0.09);
+}
+.catalog-hero-dock .kursus-toolbar {
+    gap: 0.6rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+.catalog-hero-dock .kursus-filter-info {
+    margin-top: 0.7rem;
+    padding: 0 0.25rem 0.2rem;
+    text-align: left;
+}
+
+.catalog-hero--service {
+    overflow: visible;
+    background: #061426;
+    color: #ffffff;
+    padding: clamp(2.8rem, 5.5vw, 5rem) 0 clamp(2rem, 4vw, 3rem);
+    border-bottom: 1px solid #1c3048;
+}
+.catalog-hero-media {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+}
+.catalog-hero-media img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 67% center;
+}
+.catalog-hero--service::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(90deg, rgba(4, 14, 28, 0.97) 0%, rgba(4, 14, 28, 0.92) 42%, rgba(4, 14, 28, 0.58) 68%, rgba(4, 14, 28, 0.34) 100%);
+}
+.catalog-hero--service > .container {
+    position: relative;
+    z-index: 2;
+}
+.catalog-hero--service .catalog-hero-grid { grid-template-columns: minmax(0, 1fr); }
+.catalog-hero--service .catalog-hero-copy { max-width: 46rem; }
+.catalog-hero--service .catalog-hero-copy .kursus-title {
+    max-width: 10ch;
+    color: #ffffff;
+    line-height: 1.04;
+}
+.catalog-hero--service .kursus-title .accent {
+    display: inline-block;
+    margin-left: -0.1em;
+    padding: 0.04em 0.1em 0.02em;
+    background: #0059ff;
+    color: #ffffff;
+    line-height: 0.95;
+    white-space: nowrap;
+}
+.catalog-hero--service .catalog-hero-copy .kursus-lead {
+    max-width: 44ch;
+    color: #d4deea;
+}
+.catalog-hero-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1.35rem;
+}
+.catalog-hero-badges span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.42rem;
+    min-height: 34px;
+    padding: 0.4rem 0.7rem;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    border-radius: 999px;
+    background: rgba(3, 12, 24, 0.48);
+    color: #ffffff;
+    font-family: 'Manrope', 'Poppins', sans-serif;
+    font-size: 0.69rem;
+    font-weight: 600;
+    line-height: 1;
+}
+.catalog-hero-badges svg { color: #ffab00; flex: none; }
+.service-quicklinks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem 1rem;
+    max-width: 43rem;
+    margin-top: 1.5rem;
+    padding-top: 1.15rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.2);
+}
+.service-quicklinks a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 30px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.42);
+    color: #ffffff;
+    font-size: 0.76rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-decoration: none;
+    transition: color 0.18s ease, border-color 0.18s ease;
+}
+.service-quicklinks a:hover {
+    color: #ffab00;
+    border-color: #ffab00;
+}
+.service-quicklinks a:focus-visible {
+    outline: 2px solid #ffab00;
+    outline-offset: 3px;
+}
+.service-hero-stamp {
+    position: absolute;
+    z-index: 3;
+    top: 17%;
+    right: 7%;
+    display: grid;
+    place-content: center;
+    width: 8.6rem;
+    height: 8.6rem;
+    border: 2px solid #0d0d0d;
+    border-radius: 50%;
+    background: #ffab00;
+    color: #0d0d0d;
+    text-align: center;
+    transform: rotate(-7deg);
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.36);
+}
+.service-hero-stamp span {
+    font-family: 'Manrope', 'Poppins', sans-serif;
+    font-size: 0.6rem;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    line-height: 1;
+    text-transform: uppercase;
+}
+.service-hero-stamp strong {
+    font-family: 'Anton', 'Poppins', sans-serif;
+    font-size: 2.15rem;
+    font-weight: 400;
+    letter-spacing: 0.01em;
+    line-height: 0.95;
+    text-transform: uppercase;
+}
+@media (max-width: 1099px) {
+    .service-hero-stamp { display: none; }
+}
+.catalog-hero--service .catalog-hero-dock {
+    border-color: rgba(255, 255, 255, 0.16);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+}
+.catalog-hero ::selection {
+    background: #0059ff;
+    color: #ffffff;
+}
+.catalog-hero--service ::selection {
+    background: #ffab00;
+    color: #0d0d0d;
+}
+.catalog-hero input { caret-color: #0059ff; }
+.catalog-hero--service input { caret-color: #0059ff; }
+
+@media (max-width: 959px) {
+    .catalog-hero--kursus { padding-top: 2.4rem; }
+    .catalog-hero--service { padding-top: 2.6rem; }
+    .catalog-hero-media img { object-position: 76% center; opacity: 0.5; }
+    .catalog-hero--service::before {
+        background: linear-gradient(180deg, rgba(4, 14, 28, 0.95) 0%, rgba(4, 14, 28, 0.84) 100%);
+    }
+    .catalog-hero--service .catalog-hero-copy .kursus-title {
+        max-width: 9ch;
+        font-size: clamp(2.65rem, 11vw, 3.8rem);
+    }
+    .catalog-hero--service .catalog-hero-copy .kursus-lead { font-size: 0.92rem; }
+    .catalog-hero-dock { border-radius: 14px; }
+    .service-quicklinks {
+        flex-wrap: wrap;
+        row-gap: 0.15rem;
+        column-gap: 0.95rem;
+        padding-bottom: 0;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .catalog-hero-copy .kursus-title,
+    .catalog-hero-copy .kursus-lead,
+    .catalog-hero-topics,
+    .catalog-hero-badges,
+    .service-quicklinks {
+        animation: catalog-hero-copy-in 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    .catalog-hero-copy .kursus-lead { animation-delay: 0.06s; }
+    .catalog-hero-topics,
+    .catalog-hero-badges { animation-delay: 0.12s; }
+    .service-quicklinks { animation-delay: 0.18s; }
+    .catalog-hero-art {
+        animation: catalog-hero-art-in 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both;
+    }
+    .catalog-hero-dock {
+        animation: catalog-hero-dock-in 0.68s cubic-bezier(0.16, 1, 0.3, 1) 0.16s both;
+    }
+}
+@keyframes catalog-hero-copy-in {
+    from { opacity: 0; translate: 0 14px; }
+    to { opacity: 1; translate: 0 0; }
+}
+@keyframes catalog-hero-art-in {
+    from { opacity: 0; translate: 0 20px; }
+    to { opacity: 1; translate: 0 0; }
+}
+@keyframes catalog-hero-dock-in {
+    from { opacity: 0; translate: 0 18px; }
+    to { opacity: 1; translate: 0 0; }
+}

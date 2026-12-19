@@ -730,35 +730,63 @@
 
 <!-- /NAVBAR -->
 
-    <!-- HEADER (judul modern, tanpa hero) -->
-    <section class="kursus-head">
+    <section class="catalog-hero catalog-hero--kursus">
         <div class="container mx-auto px-4">
-
-            <div class="max-w-2xl">
-                <h1 class="kursus-title ant">Kursus Komputer <span class="accent">Jogja</span></h1>
-                <p class="kursus-lead">Belajar Microsoft Office, administrasi perkantoran, Excel, hingga teknisi printer di IMDKOM Yogyakarta. Tersedia kelas privat dan reguler dengan jadwal yang menyesuaikan kebutuhan Anda.</p>
-            </div>
-
-            <div class="kursus-toolbar mt-6">
-                <div class="relative flex-1">
-                    <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                    <input type="text"
-                           id="searchInput"
-                           placeholder="Cari program kursus..."
-                           class="kursus-input" />
+            <div class="catalog-hero-grid">
+                <div class="catalog-hero-copy">
+                    <h1 class="kursus-title ant">Kursus Komputer <span class="accent">Jogja</span></h1>
+                    <p class="kursus-lead">Belajar Microsoft Office, administrasi perkantoran, Excel, hingga teknisi printer di IMDKOM Yogyakarta. Tersedia kelas privat dan reguler dengan jadwal yang menyesuaikan kebutuhan Anda.</p>
+                    <ul class="catalog-hero-topics" aria-label="Materi kursus yang tersedia">
+                        <li>Microsoft Office</li>
+                        <li>Administrasi</li>
+                        <li>Excel</li>
+                        <li>Teknisi Printer</li>
+                    </ul>
                 </div>
 
-                <select id="filterKategori" class="kursus-select">
-                    <option value="">Semua Kategori</option>
-                </select>
-
-                <a href="/tracking" class="kursus-track-btn">
-                    <i data-lucide="clipboard-list" class="w-4 h-4"></i>
-                    Lacak Status
-                </a>
+                <div class="catalog-hero-art" aria-hidden="true">
+                    <!-- SEO:PROGRAM_HERO_ART:START -->
+<figure class="catalog-hero-poster catalog-hero-poster--1">
+                        <img src="https://res.cloudinary.com/hrrdzqmn/image/upload/f_auto,q_auto,w_720,h_900,c_fill/v1792221213/imdkom/programs/imxtxtgm7g1lnllfhl1e.png"
+                             alt="Administrasi Komputer"
+                             loading="eager" fetchpriority="high"
+                             decoding="async"
+                             onerror="this.onerror=null;this.src='/assets/images/hero/hero-default.png';" />
+                    </figure>
+                    <figure class="catalog-hero-poster catalog-hero-poster--2">
+                        <img src="https://res.cloudinary.com/hrrdzqmn/image/upload/f_auto,q_auto,w_720,h_900,c_fill/v1792548229/imdkom/programs/oo0g2zriarobbb0wryu7.png"
+                             alt="Ultimate Pack"
+                             loading="lazy"
+                             decoding="async"
+                             onerror="this.onerror=null;this.src='/assets/images/hero/hero-default.png';" />
+                    </figure>
+<!-- SEO:PROGRAM_HERO_ART:END -->
+                    <span class="catalog-hero-note">Privat · Reguler · Online</span>
+                </div>
             </div>
 
-            <div id="filterInfo" class="kursus-filter-info"></div>
+            <div class="catalog-hero-dock">
+                <div class="kursus-toolbar">
+                    <div class="relative flex-1">
+                        <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        <input type="text"
+                               id="searchInput"
+                               placeholder="Cari program kursus..."
+                               class="kursus-input" />
+                    </div>
+
+                    <select id="filterKategori" class="kursus-select">
+                        <option value="">Semua Kategori</option>
+                    </select>
+
+                    <a href="/tracking" class="kursus-track-btn">
+                        <i data-lucide="clipboard-list" class="w-4 h-4"></i>
+                        Lacak Status
+                    </a>
+                </div>
+
+                <div id="filterInfo" class="kursus-filter-info"></div>
+            </div>
 
             <h2 class="sr-only">Daftar Program Kursus</h2>
 

@@ -928,44 +928,70 @@
 <!-- ============================================================ -->
 <!-- HEADER + KATALOG (tanpa hero)                                    -->
 <!-- ============================================================ -->
-<section class="kursus-head">
-    <div class="container mx-auto px-4">
+<section class="catalog-hero catalog-hero--service">
+    <div class="catalog-hero-media" aria-hidden="true">
+        <img src="/assets/images/services/laptop-service.jpg"
+             alt=""
+             loading="eager"
+             fetchpriority="high"
+             decoding="async" />
+    </div>
+    <div class="service-hero-stamp" aria-hidden="true">
+        <span>Garansi Service</span>
+        <strong>2 Bulan</strong>
+    </div>
 
-        <div class="max-w-2xl">
-            <h1 class="kursus-title ant">Service Komputer <span class="accent">Jogja</span></h1>
-            <p class="kursus-lead">Layanan service laptop, PC, printer, dan jaringan untuk Yogyakarta dengan diagnosa jujur, harga transparan, dan garansi 2 bulan. Tersedia juga layanan teknisi panggil ke rumah atau kantor.</p>
-            <p class="kursus-lead">Butuh layanan spesifik? Lihat <a href="/service-laptop">service laptop</a>, <a href="/service-pc">service PC</a>, <a href="/service-printer">service printer</a>, <a href="/service-panggil">service panggil</a>, atau <a href="/service-network">service jaringan</a>.</p>
+    <div class="container mx-auto px-4">
+        <div class="catalog-hero-grid">
+            <div class="catalog-hero-copy">
+                <h1 class="kursus-title ant">Service Komputer <span class="accent">Jogja</span></h1>
+                <p class="kursus-lead">Layanan service laptop, PC, printer, dan jaringan untuk Yogyakarta dengan diagnosa jujur, harga transparan, dan garansi 2 bulan. Tersedia juga layanan teknisi panggil ke rumah atau kantor.</p>
+                <div class="catalog-hero-badges">
+                    <span><i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Garansi 2 bulan</span>
+                    <span><i data-lucide="truck" class="w-3.5 h-3.5"></i> Teknisi panggil</span>
+                    <span><i data-lucide="map-pin" class="w-3.5 h-3.5"></i> Yogyakarta</span>
+                </div>
+                <nav class="service-quicklinks" aria-label="Layanan service spesifik">
+                    <a href="/service-laptop">Service laptop</a>
+                    <a href="/service-pc">Service PC</a>
+                    <a href="/service-printer">Service printer</a>
+                    <a href="/service-panggil">Service panggil</a>
+                    <a href="/service-network">Service jaringan</a>
+                </nav>
+            </div>
         </div>
 
-        <div class="kursus-toolbar mt-6">
-            <div class="relative flex-1">
-                <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                <input type="text"
-                       id="searchInput"
-                       placeholder="Cari layanan service..."
-                       class="kursus-input" />
+        <div class="catalog-hero-dock">
+            <div class="kursus-toolbar">
+                <div class="relative flex-1">
+                    <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    <input type="text"
+                           id="searchInput"
+                           placeholder="Cari layanan service..."
+                           class="kursus-input" />
+                </div>
+
+                <select id="filterKategori" class="kursus-select">
+                    <option value="">Semua Kategori</option>
+                </select>
+
+                <details class="kursus-pricelist">
+                    <summary>Pricelist
+                        <i data-lucide="chevron-down" class="w-4 h-4 chev"></i>
+                    </summary>
+                    <div class="kursus-pricelist-menu">
+                        <a href="/service-laptop">Service Laptop</a>
+                        <a href="/service-pc">Service PC</a>
+                        <a href="/service-printer">Service Printer</a>
+                        <a href="/service-panggil">Service Panggil</a>
+                        <a href="/service-network">Service Jaringan</a>
+                        <a href="/sparepart">Sparepart</a>
+                    </div>
+                </details>
             </div>
 
-            <select id="filterKategori" class="kursus-select">
-                <option value="">Semua Kategori</option>
-            </select>
-
-            <details class="kursus-pricelist">
-                <summary>Pricelist
-                    <i data-lucide="chevron-down" class="w-4 h-4 chev"></i>
-                </summary>
-                <div class="kursus-pricelist-menu">
-                    <a href="/service-laptop">Service Laptop</a>
-                    <a href="/service-pc">Service PC</a>
-                    <a href="/service-printer">Service Printer</a>
-                    <a href="/service-panggil">Service Panggil</a>
-                    <a href="/service-network">Service Jaringan</a>
-                    <a href="/sparepart">Sparepart</a>
-                </div>
-            </details>
+            <div id="filterInfo" class="kursus-filter-info"></div>
         </div>
-
-        <div id="filterInfo" class="kursus-filter-info"></div>
 
         <h2 class="sr-only">Daftar Layanan Service</h2>
 
