@@ -1066,7 +1066,7 @@ h2 {
     z-index: 3;
     top: clamp(2.75rem, 8%, 4.5rem);
     right: clamp(1.5rem, 4.5vw, 4.5rem);
-    width: clamp(230px, 24vw, 360px);
+    width: clamp(280px, 32vw, 480px);
     height: auto;
     transform: rotate(-6deg);
     pointer-events: none;
