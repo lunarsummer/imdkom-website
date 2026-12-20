@@ -1813,6 +1813,14 @@ svg {
   line-height: 1.45;
 }
 
+.field-help [data-state="ok"] {
+  color: var(--success);
+}
+
+.field-help [data-state="warn"] {
+  color: var(--color-warning);
+}
+
 .stack {
   display: flex;
   flex-direction: column;

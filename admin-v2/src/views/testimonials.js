@@ -8,6 +8,33 @@ import { confirmAction } from "../components/modal.js";
 import { field, selectField, orderButtons } from "../components/forms.js";
 import { GOOGLE_REVIEWS } from "../data/google-reviews.js";
 
+const GOOGLE_MAPS_URL_HELP = "Tempel link Google Maps (maps.app.goo.gl atau google.com/maps). Sumber otomatis diset ke Google; nama, rating, tanggal, dan teks ulasan tetap manual.";
+
+function isGoogleMapsUrl(value) {
+  const raw = String(value ?? "").trim();
+  if (!raw) return false;
+
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    return false;
+  }
+
+  if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+
+  const host = url.hostname.toLowerCase().replace(/^www\./, "");
+  const path = url.pathname.toLowerCase();
+  const googleDomain = /^google\.(?:com|com\.[a-z]{2}|co\.[a-z]{2}|[a-z]{2,3})$/;
+  const mapsDomain = /^maps\.google\.(?:com|com\.[a-z]{2}|co\.[a-z]{2}|[a-z]{2,3})$/;
+
+  if (host === "maps.app.goo.gl") return true;
+  if (host === "goo.gl") return path.startsWith("/maps");
+  if (mapsDomain.test(host)) return true;
+  if (googleDomain.test(host)) return path.startsWith("/maps");
+  return false;
+}
+
 function starRow(rating) {
   const count = Math.max(0, Math.min(5, Number(rating) || 0));
   return "★".repeat(count) + "☆".repeat(5 - count);
@@ -183,7 +210,7 @@ export const form = {
                 ${selectField({ label: "Rating", id: "rating", value: "5", options: [{ value: "5", label: "5 bintang" }, { value: "4", label: "4 bintang" }, { value: "3", label: "3 bintang" }, { value: "2", label: "2 bintang" }, { value: "1", label: "1 bintang" }] })}
                 ${field({ label: "Tanggal Ulasan", id: "tanggal", type: "date" })}
                 ${selectField({ label: "Sumber", id: "sumber", value: "manual", options: [{ value: "manual", label: "Manual" }, { value: "google", label: "Google" }] })}
-                ${field({ label: "URL Ulasan", id: "ulasanUrl", placeholder: "https://www.google.com/maps/contrib/...", help: "Opsional, untuk tautan profil atau ulasan asli." })}
+                ${field({ label: "URL Ulasan / Link Google Maps", id: "ulasanUrl", placeholder: "https://maps.app.goo.gl/...", attrs: 'aria-describedby="ulasanUrlHelp" autocomplete="url" inputmode="url"', help: `<span id="ulasanUrlHelp" role="status" aria-live="polite">${GOOGLE_MAPS_URL_HELP}</span>` })}
                 ${field({ label: "Testimoni *", id: "teks", type: "textarea", rows: 5, required: true, span: true, attrs: 'maxlength="500"', help: '<span id="charCount">0/500</span> karakter' })}
                 ${field({ label: "Foto Pelanggan", id: "foto", placeholder: "assets/images/testimonials/user-1.jpg atau https://...", span: true, help: "Kosongkan untuk memakai avatar otomatis dari nama." })}
                 <div class="field">
@@ -225,6 +252,81 @@ export const form = {
         toast("Gagal memuat testimoni", "err");
       }
     }
+
+    const urlInput = document.getElementById("ulasanUrl");
+    const sumberSelect = document.getElementById("sumber");
+    const urlHelp = document.getElementById("ulasanUrlHelp");
+    let sourceTouched = false;
+    let autoSourceSet = false;
+    let wasGoogleUrl = false;
+
+    const setUrlHelp = (state, message) => {
+      if (!urlHelp) return;
+      urlHelp.textContent = message;
+      if (state) urlHelp.dataset.state = state;
+      else delete urlHelp.dataset.state;
+    };
+
+    const initialUrl = urlInput ? urlInput.value.trim() : "";
+    wasGoogleUrl = isGoogleMapsUrl(initialUrl);
+    if (!initialUrl) {
+      setUrlHelp("", GOOGLE_MAPS_URL_HELP);
+    } else if (wasGoogleUrl) {
+      if (val("sumber") === "google") {
+        setUrlHelp("ok", "Link Google Maps terdeteksi (Sumber: Google). Nama, rating, tanggal, dan teks ulasan tetap diisi manual.");
+      } else {
+        setUrlHelp("", "Link Google Maps terdeteksi, Sumber saat ini Manual. Ubah Sumber bila perlu.");
+      }
+    } else {
+      setUrlHelp("warn", "URL tersimpan, tetapi bukan link Google Maps yang dikenali. Atur Sumber manual bila perlu.");
+    }
+
+    sumberSelect?.addEventListener("change", () => {
+      sourceTouched = true;
+      autoSourceSet = false;
+    });
+
+    const syncGoogleUrl = () => {
+      const raw = urlInput ? urlInput.value.trim() : "";
+      const isGoogle = isGoogleMapsUrl(raw);
+      const currentSource = val("sumber");
+
+      if (isGoogle) {
+        if (!wasGoogleUrl && !sourceTouched) {
+          setVal("sumber", "google");
+          autoSourceSet = true;
+          setUrlHelp("ok", "Link Google Maps terdeteksi. Sumber diset ke Google; nama, rating, tanggal, dan teks ulasan tetap diisi manual.");
+        } else if (currentSource === "google") {
+          setUrlHelp("ok", "Link Google Maps terdeteksi. Sumber: Google; nama, rating, tanggal, dan teks ulasan tetap diisi manual.");
+        } else {
+          setUrlHelp("ok", "Link Google Maps terdeteksi. Sumber saat ini Manual; ubah bila perlu. Nama, rating, tanggal, dan teks ulasan tetap diisi manual.");
+        }
+        wasGoogleUrl = true;
+        return;
+      }
+
+      wasGoogleUrl = false;
+      if (!raw) {
+        if (autoSourceSet && !sourceTouched) {
+          setVal("sumber", "manual");
+          autoSourceSet = false;
+          setUrlHelp("", "Link Google Maps dihapus. Sumber dikembalikan ke Manual.");
+        } else {
+          setUrlHelp("", GOOGLE_MAPS_URL_HELP);
+        }
+        return;
+      }
+
+      if (autoSourceSet && !sourceTouched) {
+        setVal("sumber", "manual");
+        autoSourceSet = false;
+        setUrlHelp("warn", "Link bukan Google Maps yang dikenali. Sumber dikembalikan ke Manual; URL tetap disimpan apa adanya.");
+      } else {
+        setUrlHelp("warn", "Link bukan Google Maps yang dikenali. URL tetap disimpan apa adanya; atur Sumber manual bila perlu.");
+      }
+    };
+
+    urlInput?.addEventListener("input", syncGoogleUrl);
 
     const teks = document.getElementById("teks");
     const counter = document.getElementById("charCount");
