@@ -441,6 +441,112 @@ async function main() {
       }
     }
 
+    await evaluate(`location.hash = '#/faq'`);
+    const faqListReady = await waitFor(
+      "document.querySelectorAll('#faqList .faq-item').length >= 4 && !!document.getElementById('faqTabs')",
+      12000
+    );
+    record("ui:faq-list", faqListReady);
+    if (faqListReady) {
+      const faqTabs = await evaluate(`(() => {
+        const counts = Object.fromEntries([...document.querySelectorAll('#faqTabs [data-count]')].map((el) => [el.dataset.count, el.textContent.trim()]));
+        return { counts, serviceTab: !!document.querySelector('#faqTabs [data-kategori="service"]') };
+      })()`);
+      await evaluate(`document.querySelector('#faqTabs [data-kategori="service"]')?.click()`);
+      const faqServiceFilter = await waitFor(
+        "document.querySelectorAll('#faqList .faq-item').length === 2 && document.getElementById('faqMeta').textContent.includes('kategori Service')",
+        10000
+      );
+      record(
+        "ui:faq-category-filter",
+        faqTabs.serviceTab &&
+          faqTabs.counts.all === "4" &&
+          faqTabs.counts.kursus === "2" &&
+          faqTabs.counts.service === "2" &&
+          faqServiceFilter,
+        { tabs: faqTabs, filtered: faqServiceFilter }
+      );
+
+      await evaluate(`document.querySelector('#faqList [data-move="up"][data-id="faq-seed-4"]')?.click()`);
+      const faqScopedMove = await waitFor(`(async () => {
+        const db = await import('/src/lib/db.js');
+        const [a, b, c] = await Promise.all([db.fetchDoc('faqs', 'faq-seed-3'), db.fetchDoc('faqs', 'faq-seed-4'), db.fetchDoc('faqs', 'faq-seed-1')]);
+        return b?.order === 1 && a?.order === 2 && c?.order === 1;
+      })()`, 12000);
+      record("ui:faq-reorder-scoped", faqScopedMove);
+      await waitFor(
+        `!!document.querySelector('#faqList [data-move="down"][data-id="faq-seed-4"]')`,
+        5000
+      );
+      await evaluate(`document.querySelector('#faqList [data-move="down"][data-id="faq-seed-4"]')?.click()`);
+      const faqScopedRestore = await waitFor(`(async () => {
+        const db = await import('/src/lib/db.js');
+        const [a, b] = await Promise.all([db.fetchDoc('faqs', 'faq-seed-3'), db.fetchDoc('faqs', 'faq-seed-4')]);
+        return a?.order === 1 && b?.order === 2;
+      })()`, 12000);
+      record("ui:faq-reorder-scope-restore", faqScopedRestore);
+
+      await evaluate(`location.hash = '#/faq/new'`);
+      const faqFormReady = await waitFor(
+        "!!document.getElementById('saveBtn') && !!document.getElementById('kategori')",
+        10000
+      );
+      record("ui:faq-form", faqFormReady);
+      if (faqFormReady) {
+        const faqBlankState = await evaluate(`(() => {
+          const sel = document.getElementById('kategori');
+          const state = { value: sel.value, required: sel.required, options: [...sel.options].map((o) => o.value) };
+          document.getElementById('pertanyaan').value = 'UI E2E FAQ Service';
+          document.getElementById('jawaban').value = 'Jawaban uji kategori service.';
+          document.getElementById('saveBtn').click();
+          return state;
+        })()`);
+        await sleep(600);
+        const faqBlocked = await evaluate(`(async () => {
+          const db = await import('/src/lib/db.js');
+          const rows = await db.fetchCollection('faqs');
+          return { hash: location.hash, exists: rows.some((r) => r.pertanyaan === 'UI E2E FAQ Service') };
+        })()`);
+        record(
+          "ui:faq-category-required",
+          faqBlankState.required === true &&
+            faqBlankState.value === "" &&
+            faqBlankState.options.includes("kursus") &&
+            faqBlankState.options.includes("service") &&
+            faqBlocked.hash === "#/faq/new" &&
+            faqBlocked.exists === false,
+          { blank: faqBlankState, blocked: faqBlocked }
+        );
+
+        await evaluate(`(() => {
+          const sel = document.getElementById('kategori');
+          sel.value = 'service';
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+          document.getElementById('saveBtn').click();
+        })()`);
+        const faqCreated = await waitFor(`(async () => {
+          if (location.hash !== '#/faq') return false;
+          const db = await import('/src/lib/db.js');
+          const rows = await db.fetchCollection('faqs');
+          const match = rows.find((r) => r.pertanyaan === 'UI E2E FAQ Service');
+          window.__e2eFaq = match || null;
+          return !!match && match.kategori === 'service' && match.order === 3;
+        })()`, 15000);
+        const faqCreatedState = await evaluate(
+          "window.__e2eFaq ? { kategori: window.__e2eFaq.kategori, order: window.__e2eFaq.order, aktif: window.__e2eFaq.aktif } : null"
+        );
+        record("ui:faq-create-service", faqCreated, faqCreatedState);
+        const faqCleanup = await evaluate(`(async () => {
+          const db = await import('/src/lib/db.js');
+          const rows = await db.fetchCollection('faqs');
+          const match = rows.filter((r) => r.pertanyaan === 'UI E2E FAQ Service');
+          for (const r of match) await db.deleteDocument('faqs', r.id);
+          return { removed: match.length };
+        })()`);
+        record("ui:faq-cleanup", faqCleanup.removed === 1, faqCleanup);
+      }
+    }
+
     await evaluate(`location.hash = '#/registrations/reg-seed-1'`);
     const printReady = await waitFor("!!document.getElementById('printFormBtn')", 12000);
     const receiptHidden = await evaluate("!document.getElementById('printReceiptBtn')");

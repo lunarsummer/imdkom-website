@@ -428,6 +428,7 @@ async function createDefaultFaqs() {
     
     const faqs = [
         {
+            kategori: "kursus",
             pertanyaan: "Berapa biaya kursus di IMDKOM?",
             jawaban: "Biaya kursus bervariasi tergantung program yang dipilih. Mulai dari Rp 800.000 untuk kursus singkat hingga Rp 2.500.000 untuk program sertifikasi.",
             aktif: true,
@@ -436,6 +437,7 @@ async function createDefaultFaqs() {
             updatedAt: now
         },
         {
+            kategori: "kursus",
             pertanyaan: "Apakah IMDKOM memiliki izin resmi?",
             jawaban: "Ya, IMDKOM terdaftar di Kementerian Pendidikan Kebudayaan Riset dan Teknologi dengan nomor NPSN: K0560748.",
             aktif: true,
@@ -444,18 +446,20 @@ async function createDefaultFaqs() {
             updatedAt: now
         },
         {
+            kategori: "service",
             pertanyaan: "Apakah ada garansi service?",
-            jawaban: "Ya, setiap service yang kami kerjakan bergaransi 2 bulan untuk kerusakan yang sama.",
+            jawaban: "Setiap unit yang selesai dikerjakan mendapatkan garansi service 2 bulan sesuai ketentuan yang berlaku.",
             aktif: true,
-            order: 3,
+            order: 1,
             createdAt: now,
             updatedAt: now
         },
         {
+            kategori: "service",
             pertanyaan: "Bagaimana cara booking service?",
             jawaban: "Anda dapat menghubungi kami melalui WhatsApp atau klik tombol Konsultasi di setiap halaman layanan.",
             aktif: true,
-            order: 4,
+            order: 2,
             createdAt: now,
             updatedAt: now
         }

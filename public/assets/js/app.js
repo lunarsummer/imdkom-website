@@ -844,40 +844,74 @@ export async function loadFaqs() {
             orderBy('order', 'asc')
         );
         const snapshot = await getDocs(q);
-        
-        if (snapshot.empty) {
+        const groups = { kursus: [], service: [] };
+
+        snapshot.forEach((docSnap) => {
+            const data = docSnap.data();
+            const kategori = data.kategori === 'service' ? 'service' : 'kursus';
+            groups[kategori].push({ id: docSnap.id, ...data });
+        });
+
+        const categories = [
+            {
+                key: 'kursus',
+                label: 'Kursus',
+                icon: '<svg viewBox="0 0 24 24"><path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>',
+                items: groups.kursus,
+            },
+            {
+                key: 'service',
+                label: 'Service',
+                icon: '<svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>',
+                items: groups.service,
+            },
+        ].filter((category) => category.items.length > 0);
+
+        if (!categories.length) {
             section.style.display = 'none';
             return;
         }
 
         section.style.display = 'block';
-        let html = '';
-        snapshot.forEach((docSnap) => {
-            const data = docSnap.data();
-            html += `
-                <div class="bg-white border border-gray-200 rounded-lg p-4">
-                    <button class="faq-toggle w-full text-left flex justify-between items-center" data-target="faq-${docSnap.id}">
-                        <span class="font-medium text-gray-800">${escapeHtml(data.pertanyaan || '')}</span>
-                        <svg class="w-5 h-5 text-gray-400 transition-transform faq-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-                        </svg>
-                    </button>
-                    <div id="faq-${docSnap.id}" class="faq-answer mt-2 hidden">
-                        <p class="text-gray-600">${escapeHtml(data.jawaban || '')}</p>
-                    </div>
-                </div>
-            `;
-        });
-        container.innerHTML = html;
+        container.classList.toggle('is-single', categories.length === 1);
+        container.innerHTML = categories.map((category) => {
+            const headingId = `faq-heading-${category.key}`;
+            const items = category.items.map((item) => {
+                const answerId = `faq-${category.key}-${item.id}`;
+                return `
+                    <div class="home-faq-item">
+                        <button type="button" class="home-faq-toggle" aria-expanded="false" aria-controls="${escapeHtml(answerId)}" data-faq-toggle>
+                            <span>${escapeHtml(item.pertanyaan || '')}</span>
+                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                                <path d="M6 9l6 6 6-6"></path>
+                            </svg>
+                        </button>
+                        <div class="home-faq-answer" id="${escapeHtml(answerId)}" hidden>
+                            <p>${escapeHtml(item.jawaban || '')}</p>
+                        </div>
+                    </div>`;
+            }).join('');
 
-        document.querySelectorAll('.faq-toggle').forEach(btn => {
-            btn.addEventListener('click', function() {
-                const targetId = this.dataset.target;
-                const answer = document.getElementById(targetId);
-                const icon = this.querySelector('.faq-icon');
-                
-                answer.classList.toggle('hidden');
-                icon.classList.toggle('rotate-180');
+            return `
+                <div class="home-faq-group" data-faq-kategori="${category.key}" role="group" aria-labelledby="${headingId}">
+                    <div class="home-faq-group-head">
+                        <span class="home-faq-group-icon" aria-hidden="true">${category.icon}</span>
+                        <h3 class="home-faq-group-title" id="${headingId}">${category.label}</h3>
+                        <span class="home-faq-group-line" aria-hidden="true"></span>
+                    </div>
+                    <div class="home-faq-list">${items}</div>
+                </div>`;
+        }).join('');
+
+        container.querySelectorAll('[data-faq-toggle]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const answer = document.getElementById(btn.getAttribute('aria-controls'));
+                if (!answer) return;
+
+                const isOpen = btn.getAttribute('aria-expanded') === 'true';
+                btn.setAttribute('aria-expanded', String(!isOpen));
+                answer.hidden = isOpen;
+                btn.closest('.home-faq-item')?.classList.toggle('is-open', !isOpen);
             });
         });
 
