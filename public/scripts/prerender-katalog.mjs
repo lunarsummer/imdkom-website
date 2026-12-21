@@ -1,5 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 
 const PUBLIC = fileURLToPath(new URL('..', import.meta.url));
@@ -109,6 +109,20 @@ function escapeHtml(value) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function parseRupiah(value) {
+  const digits = String(value ?? '').replace(/[^0-9]/g, '');
+  if (!digits) return null;
+  const amount = Number(digits);
+  return Number.isSafeInteger(amount) && amount > 0 ? amount : null;
+}
+
+function absoluteUrl(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  if (/^https?:\/\//i.test(raw)) return raw;
+  return `${SITE}/${raw.replace(/^\/+/, '')}`;
 }
 
 function escapeJson(value) {
@@ -343,13 +357,37 @@ function serviceSchema(services) {
 
   const items = services.map((service, index) => {
     const isProduct = String(service.kategori || '').toLowerCase().includes('sparepart');
-    const item = {
-      '@type': isProduct ? 'Product' : 'Service',
-      name: String(service.nama || 'Layanan Service'),
-      description: truncate(service.deskripsiSingkat || service.deskripsi || '', 300),
-      url: `${SITE}/service-detail?id=${encodeURIComponent(service.id)}`
-    };
-    if (!isProduct) item.provider = provider;
+    const price = isProduct ? parseRupiah(service.hargaMulai) : null;
+    const name = String(service.nama || 'Layanan Service');
+    const description = truncate(service.deskripsiSingkat || service.deskripsi || '', 300);
+    const url = `${SITE}/service-detail?id=${encodeURIComponent(service.id)}`;
+    let item;
+
+    if (isProduct && price) {
+      item = {
+        '@type': 'Product',
+        name,
+        description,
+        url
+      };
+      const image = absoluteUrl(service.gambar);
+      if (image) item.image = image;
+      item.offers = {
+        '@type': 'Offer',
+        url,
+        price: String(price),
+        priceCurrency: 'IDR',
+        availability: 'https://schema.org/InStock'
+      };
+    } else {
+      item = {
+        '@type': 'Service',
+        name,
+        description,
+        url,
+        provider
+      };
+    }
 
     return {
       '@type': 'ListItem',
@@ -437,6 +475,10 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.warn(`Prerender katalog dilewati: ${error.message}`);
-});
+export { serviceSchema };
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((error) => {
+    console.warn(`Prerender katalog dilewati: ${error.message}`);
+  });
+}
